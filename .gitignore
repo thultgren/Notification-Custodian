@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.vscode/
+.env
+__pycache__/
+.venv/
+node_modules/
+dist/
+.pio/
+*.db
+*.db-shm
+*.db-wal
+probe-report-*.json

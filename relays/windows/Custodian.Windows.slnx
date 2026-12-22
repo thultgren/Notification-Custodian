@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ancs.Core/Ancs.Core.csproj" />
+    <Project Path="src/Custodian.Probe/Custodian.Probe.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ancs.Core.Tests/Ancs.Core.Tests.csproj" />
+  </Folder>
+</Solution>
