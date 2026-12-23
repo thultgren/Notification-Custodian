@@ -269,6 +269,7 @@ def alert_json(hub: Hub, alert: Alert) -> dict[str, Any]:
         "decision": {
             "action": d.action, "rule_id": d.rule_id, "rule_name": d.rule_name, "expires_at": d.expires_at,
             "dry_run": d.dry_run, "reason": d.reason,
+            "ai": None if alert.ai_key is None else alert.ai_state,
         },
     }  # fmt: skip
 

@@ -49,7 +49,7 @@ function submit() {
         <fieldset>
           <legend class="label">Privacy</legend>
           <label v-for="[value, name, text] in presets" :key="value" class="flex gap-3 py-1.5 text-sm">
-            <input v-model="form.privacy_preset" type="radio" name="preset" :value="value" class="mt-1 accent-accent" />
+            <input v-model="form.privacy_preset" type="radio" name="preset" :value="value" class="mt-1 self-start accent-accent" />
             <span><strong class="font-medium">{{ name }}.</strong> <span class="text-soft">{{ text }}</span></span>
           </label>
           <p class="hint mt-1">You can change this for any app later.</p>
@@ -57,7 +57,7 @@ function submit() {
         <fieldset>
           <legend class="label">History</legend>
           <label class="flex gap-3 text-sm">
-            <input v-model="form.history_enabled" type="checkbox" class="mt-1 accent-accent" />
+            <input v-model="form.history_enabled" type="checkbox" class="mt-1 self-start accent-accent" />
             <span>Keep a history of alerts on this hub. You need it for search, the digest, and testing rules on past alerts.</span>
           </label>
           <div v-if="form.history_enabled" class="mt-3">

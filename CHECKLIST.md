@@ -46,7 +46,13 @@ The Bluetooth layer compiles, but it has not yet run against a real iPhone.
 - [ ] Run on a real computer with a real iPhone
 
 ## Phase 6: AI features
-- [ ] Not started
+
+- [x] Providers: OpenAI-compatible (including Ollama), Anthropic, Gemini. Keys encrypted
+- [x] Privacy check, redactor with the user's own words, preview of what is sent
+- [x] "Let AI decide" rules and optional AI for everything else, with a daily limit
+- [x] Needs Review, rule suggestions from repeated decisions, Rule Assistant
+- [x] Tested with a pretend model server
+- [ ] Try each provider with a real model
 
 ## Phase 7: Full UI and release
 - [ ] Not started

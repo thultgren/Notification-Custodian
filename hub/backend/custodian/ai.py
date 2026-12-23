@@ -193,13 +193,13 @@ class Triage:
             same_question = alert.ai is not None and alert.ai_key is not None and alert.ai_key[:3] == key[:3]
             alert.ai_key = key
             if not same_question:
-                alert.ai, alert.ai_note = None, "Asking the AI"
+                alert.ai, alert.ai_note = None, ""
                 self.hub._spawn(self._run(alert, key, rule))
         verdict = alert.ai
         if verdict is None:
-            decision.reason = alert.ai_note
+            decision.reason = alert.ai_note or "Asking the AI"
         elif verdict.confidence < CONFIDENCE_FLOOR:
-            decision.reason = f"The AI was only {verdict.confidence:.0%} sure, so the alert stays"
+            decision.reason = f"The AI was only {verdict.confidence:.0%} sure, so the alert stays."
         else:
             decision.reason = verdict.reason
             if verdict.action != "keep":
@@ -263,11 +263,14 @@ class Triage:
     async def _remembered(self, alert: Alert, key: tuple[Any, ...]) -> AiVerdict | None:
         """An earlier answer to the same question, so that reconnecting doesn't cost anything."""
         async with self.hub.db() as db:
+            same_alert = (AiDecision.user_id == alert.user_id, AiDecision.fingerprint == alert.fingerprint)
+            # What the user said about an alert holds for every rule.
+            if await db.scalar(select(AiDecision.id).where(*same_alert, AiDecision.verdict == "keep").limit(1)):
+                return KEPT_BY_USER
             row = await db.scalar(
                 select(AiDecision)
                 .where(
-                    AiDecision.user_id == alert.user_id,
-                    AiDecision.fingerprint == alert.fingerprint,
+                    *same_alert,
                     AiDecision.rule_id == key[0],
                     AiDecision.rule_version == key[1],
                 )
@@ -276,8 +279,6 @@ class Triage:
             )
         if row is None:
             return None
-        if row.verdict == "keep":
-            return KEPT_BY_USER
         return AiVerdict(row.action, row.confidence, row.ttl_minutes, row.reason or "")
 
     async def _save(self, alert: Alert, rule: Rule, verdict: AiVerdict) -> None:
@@ -323,7 +324,7 @@ class Triage:
             await db.commit()
 
 
-KEPT_BY_USER = AiVerdict("keep", 1.0, None, "You chose to keep this")
+KEPT_BY_USER = AiVerdict("keep", 1.0, None, "You chose to keep this.")
 
 # --- Rule Assistant: plain words to a draft rule. It never sees alerts. ---
 

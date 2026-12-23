@@ -6,6 +6,9 @@ export interface Me {
   history_retention_days: number | null
   global_dry_run: boolean
   dismiss_labels: string[]
+  ai_catch_all: CatchAll | null
+  ai_daily_limit: number
+  redact_words: string[]
   csrf_token: string
   version: string
 }
@@ -33,8 +36,45 @@ export interface Alert {
     expires_at: string | null
     dry_run: boolean
     reason: string
+    ai: 'asking' | 'answered' | 'failed' | null
   }
 }
+
+export interface CatchAll { provider_id: string; instructions: string; ttl_minutes: number }
+
+export interface Provider {
+  id: string
+  name: string
+  kind: 'openai' | 'anthropic' | 'gemini'
+  base_url: string
+  model: string
+  local: boolean
+  has_key: boolean
+  key_lost: boolean
+  verified_local: boolean
+}
+
+export interface AiDecision {
+  id: string
+  alert_id: string
+  app_id: string
+  app_name: string
+  rule_name: string
+  provider_name: string
+  model: string
+  action: 'keep' | 'dismiss_now' | 'set_ttl' | 'archive_to_digest'
+  ttl_minutes: number | null
+  confidence: number
+  reason: string | null
+  needs_review: boolean
+  verdict: 'keep' | 'dismiss' | null
+  at: string
+  live: boolean
+  title: string | null
+  message: string | null
+}
+
+export interface Suggestion { rule: RuleBody; matched: number; agreed: number; total: number }
 
 export type Field =
   | 'app_id' | 'app_name' | 'title' | 'subtitle' | 'message' | 'text' | 'category' | 'pre_existing'
@@ -54,7 +94,7 @@ export interface Match {
   schedule: { days: number[]; start: string; end: string } | null
 }
 
-export type Action = 'dismiss_now' | 'dismiss_after_ttl' | 'keep' | 'archive_to_digest' | 'escalate_webhook'
+export type Action = 'dismiss_now' | 'dismiss_after_ttl' | 'keep' | 'archive_to_digest' | 'escalate_webhook' | 'ask_ai'
 
 export interface RuleBody {
   name: string
@@ -65,6 +105,8 @@ export interface RuleBody {
   action: Action
   ttl_minutes: number | null
   webhook_url: string | null
+  provider_id: string | null
+  instructions: string | null
   stop_processing: boolean
 }
 export interface Rule extends RuleBody { id: string }

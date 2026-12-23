@@ -6,6 +6,9 @@ services:
       - "8080:8080"
     volumes:
       - data:/data
+    extra_hosts:
+      # Lets the hub reach a model that runs on this computer, such as Ollama.
+      - "host.docker.internal:host-gateway"
     environment:
       # "local" allows plain HTTP from private and VPN addresses only.
       # See hub/README.md before you make a hub public.

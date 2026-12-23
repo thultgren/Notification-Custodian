@@ -74,8 +74,12 @@ class Alert:
     dry_run_logged: bool = False
     ai: AiVerdict | None = None
     ai_key: tuple[Any, ...] | None = None  # What `ai` is the answer to. See ai.py.
-    ai_note: str = ""
+    ai_note: str = ""  # Why there is no answer. Empty while asking.
     bindings: dict[SessionKey, int] = field(default_factory=dict)
+
+    @property
+    def ai_state(self) -> str:
+        return "answered" if self.ai else "failed" if self.ai_note else "asking"
 
     @property
     def is_call(self) -> bool:

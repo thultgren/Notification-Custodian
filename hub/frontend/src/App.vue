@@ -7,7 +7,7 @@ import SignIn from './views/SignIn.vue'
 
 const { error, run } = useAction()
 const links = [
-  ['/', 'Alerts'], ['/rules', 'Rules'], ['/history', 'History'],
+  ['/', 'Alerts'], ['/rules', 'Rules'], ['/history', 'History'], ['/ai', 'AI'],
   ['/privacy', 'Privacy'], ['/relays', 'Relays'], ['/settings', 'Settings'],
 ] as const
 onMounted(() => run(start))

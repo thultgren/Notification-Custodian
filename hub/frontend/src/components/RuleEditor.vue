@@ -1,15 +1,21 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { call, store, useAction } from '../api'
 import { ACTIONS, CATEGORIES, copy, DAYS, FIELDS, OPS } from '../format'
-import type { Condition, Field, Rule, RuleBody } from '../types'
+import type { Condition, Field, Provider, Rule, RuleBody } from '../types'
 
-const props = defineProps<{ rule: RuleBody & { id?: string } }>()
+const props = defineProps<{ rule: RuleBody & { id?: string }; first?: boolean }>()
 const emit = defineEmits<{ saved: []; cancel: [] }>()
 const form = reactive(copy(props.rule))
 const unit = ref(form.ttl_minutes && form.ttl_minutes % 1440 === 0 ? 1440 : form.ttl_minutes && form.ttl_minutes % 60 === 0 ? 60 : 1)
 const amount = ref((form.ttl_minutes ?? 720) / unit.value)
 const { busy, error, run } = useAction()
+const providers = ref<Provider[] | null>(null)
+onMounted(() => run(async () => {
+  providers.value = await call<Provider[]>('GET', '/ai/providers')
+  form.provider_id ??= providers.value[0]?.id ?? null
+}))
 interface TestResult { tested: number; matched: number; examples: { app_id: string; title: string | null; message: string | null }[] }
 const result = ref<TestResult | null>(null)
 const testError = ref('')
@@ -42,9 +48,12 @@ watch(() => [form.match, form.phone_id], () => {
 
 async function save() {
   const { id, ...body } = form
-  body.ttl_minutes = form.action === 'dismiss_after_ttl' ? Math.round(amount.value * unit.value) : null
+  const ai = form.action === 'ask_ai'
+  body.ttl_minutes = form.action === 'dismiss_after_ttl' || ai ? Math.round(amount.value * unit.value) : null
   body.webhook_url = form.action === 'escalate_webhook' ? form.webhook_url : null
-  if (await run(() => call<Rule>(id ? 'PUT' : 'POST', id ? `/rules/${id}` : '/rules', body))) emit('saved')
+  body.provider_id = ai ? form.provider_id : null
+  body.instructions = ai ? form.instructions : null
+  if (await run(() => call<Rule>(id ? 'PUT' : 'POST', id ? `/rules/${id}` : `/rules?first=${!!props.first}`, body))) emit('saved')
 }
 </script>
 
@@ -118,6 +127,18 @@ async function save() {
         </template>
       </div>
       <input v-if="form.action === 'escalate_webhook'" v-model="form.webhook_url" type="url" required class="field mt-2" placeholder="https://…" aria-label="Webhook address" />
+      <p v-if="form.action === 'ask_ai' && providers && !providers.length" class="mt-2 text-sm text-warn"><RouterLink to="/ai" class="font-medium underline">Add an AI provider</RouterLink> first.</p>
+      <div v-else-if="form.action === 'ask_ai'" class="mt-3 space-y-3">
+        <div><label class="label" for="instructions">What should the AI do?</label>
+          <textarea id="instructions" v-model="form.instructions" class="field" rows="3" required maxlength="2000" placeholder="Dismiss promotions. Keep anything about an order or a delivery." /></div>
+        <div v-if="(providers?.length ?? 0) > 1"><label class="label" for="provider">Provider</label>
+          <select id="provider" v-model="form.provider_id" class="field"><option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
+        <div class="flex flex-wrap items-center gap-2 text-sm">Wait at most
+          <input v-model.number="amount" type="number" min="1" step="1" required class="field !w-24" aria-label="Longest time" />
+          <select v-model="unit" class="field !w-auto" aria-label="Unit of time"><option :value="1">minutes</option><option :value="60">hours</option><option :value="1440">days</option></select>
+          when the AI sets a timer</div>
+        <p class="hint">If the AI is less than 85% sure, the alert stays and waits for your review. Each app's privacy settings decide what the AI may see.</p>
+      </div>
       <p v-if="form.action === 'dismiss_after_ttl'" class="hint mt-1">Counted from when the alert reached the phone.</p>
       <p v-if="form.action === 'archive_to_digest' && !store.me?.history_enabled" class="mt-1 text-sm text-warn">This needs history, which is off in Settings.</p>
       <p v-if="form.action === 'escalate_webhook'" class="hint mt-1">Text is included only if the app's storage setting is full.</p>

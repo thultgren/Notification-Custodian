@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ago, blankRule, describeRule, duration, until } from './format'
+import { ago, blankRule, describeDecision, describeRule, duration, plan, until } from './format'
+import type { Alert } from './types'
 
 describe('time', () => {
   it('shows the two largest units', () => {
@@ -32,5 +33,21 @@ describe('describeRule', () => {
     const rule = blankRule()
     rule.match.conditions = [{ field: 'pre_existing', op: 'equals', value: true, case_sensitive: false, negate: true }]
     expect(describeRule(rule)).toContain('is new')
+  })
+})
+
+describe('AI', () => {
+  const alert = (decision: object, status = 'active') => ({
+    status, dry_run_logged: false,
+    decision: { action: 'keep', rule_id: 'r', rule_name: 'Tidy', expires_at: null, dry_run: false, reason: '', ai: null, ...decision },
+  }) as Alert
+  it('explains each state', () => {
+    expect(plan(alert({ ai: 'asking', reason: 'Asking the AI' }), 0)).toBe('Asking the AI…')
+    expect(plan(alert({ ai: 'failed', reason: "Can't reach the provider" }), 0)).toContain('no answer')
+    expect(plan(alert({ ai: 'answered', reason: 'From a person.' }), 0)).toBe('Kept by “Tidy”. From a person.')
+    expect(plan(alert({ reason: 'Not allowed' }), 0)).toBe('“Tidy” did nothing: Not allowed')
+  })
+  it('describes a decision', () => {
+    expect(describeDecision({ action: 'set_ttl', ttl_minutes: 90, confidence: 0.6 })).toBe('dismiss it after 1 h 30 min, 60% sure')
   })
 })

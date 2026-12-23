@@ -22,6 +22,25 @@ uv run custodian-sim ABCDE-23456 --hub http://127.0.0.1:8080
 
 Claim the pretend iPhone on the Relays page to see its alerts.
 
+## Use AI (optional)
+
+Add a provider on the **AI** page: a model on your own hardware through Ollama or any
+OpenAI-compatible server, or Anthropic, Google Gemini or OpenAI with an API key. Then either
+make a rule with **Let AI decide**, or let AI judge everything that no rule matches.
+
+- **Privacy** decides which apps AI may see: never, local only, or local and cloud. 2FA,
+  password, banking and health apps are off by default, as far as the hub knows them.
+- **A provider counts as local** only if you mark it so and its address is on your own
+  network. Ollama's `-cloud` models never count.
+- **Redaction** hides links, email addresses, numbers of four or more digits, codes, and
+  the words you list. It can't recognize other names. **See what AI sees** shows the result.
+- **An answer below 85% sure** keeps the alert and waits for your review.
+- **AI can't** touch calls, get around your safe labels or dry run, send webhooks, or save
+  rules.
+
+Ollama only accepts connections from its own computer at first. For a hub in Docker, set
+`OLLAMA_HOST=0.0.0.0` for Ollama, and use a firewall to keep others out.
+
 ## Reach it away from home
 
 Two ways, safest first:
@@ -50,7 +69,7 @@ check is a safety net, not a firewall. Don't forward a router port to a `local` 
 | Variable | Default | Meaning |
 |---|---|---|
 | `CUSTODIAN_DATA_DIR` | `data` (`/data` in Docker) | Database and secret key |
-| `CUSTODIAN_SECRET_KEY` | Made on first start | At least 32 characters. If it changes, saved alerts are treated as new |
+| `CUSTODIAN_SECRET_KEY` | Made on first start | At least 32 characters. If it changes, saved alerts are treated as new and AI keys must be entered again |
 | `CUSTODIAN_DEPLOYMENT_MODE` | `local` | `local` or `public` |
 | `CUSTODIAN_PUBLIC_URL` | | Required in public mode |
 | `CUSTODIAN_TRUSTED_PROXIES` | | Proxy addresses or networks, separated by commas |

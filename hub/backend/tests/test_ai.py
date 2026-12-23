@@ -121,6 +121,16 @@ async def test_unsure_answers_wait_for_review(live, phone, models):
     assert left[0]["title"] == "Second" and "You chose" in left[0]["decision"]["reason"]
     assert relay.dismissals == [("com.fitnow.loseit", "First")]
     assert await live.call("GET", "/ai/decisions?review=true") == []
+    # A different rule doesn't ask about it again.
+    asked = len(models.requests)
+    provider = (await live.call("GET", "/ai/providers"))[0]["id"]
+    await live.call(
+        "POST", "/rules?first=true", json={"name": "Other", "action": "ask_ai", **ask(provider, "Be strict")}
+    )
+    await until(
+        live.alerts, lambda a: a[0]["decision"]["rule_name"] == "Other" and a[0]["decision"]["ai"] == "answered"
+    )
+    assert len(models.requests) == asked
 
 
 async def test_dry_run_and_limits_apply_to_ai(live, phone, models):

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { call, now, store, useAction } from '../api'
-import { ago, until } from '../format'
+import { ago, plan } from '../format'
 import type { Alert } from '../types'
 
 const router = useRouter()
@@ -12,16 +12,6 @@ const apps = computed(() => Array.from(new Map(store.alerts.map((a) => [a.app_id
 const shown = computed(() => store.alerts.filter((a) => !app.value || a.app_id === app.value))
 const unclaimed = computed(() => store.relays.some((r) => r.peers.some((p) => p.connected && !p.phone_id)))
 
-function plan(alert: Alert): string {
-  const d = alert.decision
-  if (alert.status === 'dismissing') return 'Dismissing…'
-  if (d.expires_at) {
-    if (alert.dry_run_logged && d.dry_run) return `Would have been dismissed by “${d.rule_name}”`
-    return `${d.dry_run ? 'Would be dismissed' : 'Will be dismissed'} ${until(d.expires_at, now.value)} by “${d.rule_name}”`
-  }
-  if (d.rule_name) return d.reason ? `“${d.rule_name}” did nothing: ${d.reason}` : `Kept by “${d.rule_name}”`
-  return ''
-}
 const dismiss = (alert: Alert) => run(() => call('POST', `/alerts/${alert.id}/dismiss`))
 const makeRule = (alert: Alert) => router.push({ path: '/rules', query: { app: alert.app_id, name: alert.app_name || alert.app_id } })
 </script>
@@ -56,7 +46,7 @@ const makeRule = (alert: Alert) => router.push({ path: '/rules', query: { app: a
           <p class="font-medium">{{ alert.title }}</p>
           <p v-if="alert.subtitle" class="text-sm">{{ alert.subtitle }}</p>
           <p v-if="alert.message" class="line-clamp-3 text-sm">{{ alert.message }}</p>
-          <p v-if="plan(alert)" class="mt-1 text-sm text-accent">{{ plan(alert) }}</p>
+          <p v-if="plan(alert, now)" class="mt-1 text-sm text-accent">{{ plan(alert, now) }}</p>
           <p v-if="alert.last_error" class="mt-1 text-sm text-danger">{{ alert.last_error }}</p>
         </div>
         <div class="mt-2 flex shrink-0 gap-2 sm:mt-0">
