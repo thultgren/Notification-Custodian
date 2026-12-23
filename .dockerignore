@@ -1,0 +1,8 @@
+**
+!hub/backend/custodian
+!hub/backend/pyproject.toml
+!hub/backend/uv.lock
+!hub/frontend
+hub/frontend/node_modules
+hub/frontend/dist
+**/__pycache__

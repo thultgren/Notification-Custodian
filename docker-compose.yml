@@ -1,0 +1,14 @@
+services:
+  hub:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - data:/data
+    environment:
+      # "local" allows plain HTTP from private and VPN addresses only.
+      # See hub/README.md before you make a hub public.
+      CUSTODIAN_DEPLOYMENT_MODE: local
+volumes:
+  data:
