@@ -36,6 +36,15 @@ open it.
 The light is on pin 48 for the S3 and pin 2 for the classic board. Some boards use another
 pin, which you can change in `platformio.ini`.
 
+## Update
+
+In the hub's web app, choose **Relays > Update** and pick a `firmware.bin` for your board. The
+relay checks the file, installs it and restarts. If the new version can't reach the hub within
+5 minutes, the relay goes back to the old one.
+
+Pick `firmware.bin`, not `firmware.factory.bin`, which is only for the first time over USB. After
+your own build, it is in `.pio/build/esp32s3/`.
+
 ## Start again
 
 Hold **BOOT** for 5 seconds. The board forgets the Wi-Fi, the hub and every iPhone. Also

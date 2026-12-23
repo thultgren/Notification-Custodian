@@ -22,11 +22,12 @@ setInterval(() => { now.value = Date.now() }, 10_000)
 
 export async function call<T = void>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const raw = body instanceof Blob
+  if (body !== undefined) headers['Content-Type'] = raw ? 'application/octet-stream' : 'application/json'
   if (store.me) headers['X-CSRF-Token'] = store.me.csrf_token
   let response: Response
   try {
-    response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    response = await fetch(`/api${path}`, { method, headers, body: raw ? body : body === undefined ? undefined : JSON.stringify(body) })
   } catch {
     throw new ApiError(0, "Can't reach the hub. Check your connection.")
   }

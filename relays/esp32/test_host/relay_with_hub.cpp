@@ -36,6 +36,14 @@ struct SocketTransport : Transport {
   void close() override { if (fd >= 0) ::close(fd); fd = -1; }
 };
 
+struct MemorySlot : FirmwareSlot {
+  size_t expected = 0, received = 0;
+  bool begin(size_t size) override { expected = size, received = 0; return size < 2000000; }
+  bool write(const uint8_t*, size_t size) override { received += size; return true; }
+  bool finish() override { return expected == received; }
+  void cancel() override {}
+};
+
 static uint64_t now() {
   using namespace std::chrono;
   return uint64_t(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
@@ -44,7 +52,8 @@ static uint64_t now() {
 int main(int, char** arguments) {
   srand(unsigned(now()));
   Platform platform{now, [] { return uint32_t(rand()) << 1 ^ uint32_t(rand()); }, [] { usleep(2000); }};
-  SocketTransport transport;
+  SocketTransport transport, download;
+  MemorySlot slot;
   HubUrl url;
   std::string token, error;
   if (!HubUrl::parse(arguments[1], url) || !pairWithHub(transport, platform, url, arguments[2], "Fake ESP32", token, error)) {
@@ -53,21 +62,35 @@ int main(int, char** arguments) {
   }
   Timing timing;
   timing.quiet = 100;
-  Relay relay(transport, platform, url, token, "test", 3, timing);
+  std::unique_ptr<Relay> current;
+  std::string version = "test";
+  auto boot = [&] {
+    current.reset(new Relay(transport, platform, url, token, version, 3, timing));
+    current->allowUpdates(download, slot, "testboard");
+  };
+  boot();
   const std::string id = "aabbccddeeff";
-  FakePhone phone([&] { return relay.session(id); });
+  FakePhone phone([&] { return current->session(id); });
   PeerInfo info;
   info.id = id;
   info.name = "Fake iPhone";
   info.hasOffset = true;
-  relay.addPeer(info, phone);
+  current->addPeer(info, phone);
 
   fcntl(0, F_SETFL, O_NONBLOCK);
   std::string input, lastProblem;
   while (true) {
-    relay.poll();
+    current->poll();
+    if (current->needsRestart()) {
+      std::cout << "restart " << slot.received << std::endl;
+      transport.close();
+      phone.disconnect();
+      version = "9.9.9";
+      boot();
+      current->addPeer(info, phone);
+    }
     phone.run(now());
-    if (relay.problem() != lastProblem) std::cout << "status " << (lastProblem = relay.problem()) << std::endl;
+    if (current->problem() != lastProblem) std::cout << "status " << (lastProblem = current->problem()) << std::endl;
     char buffer[4096];
     ssize_t n = ::read(0, buffer, sizeof buffer);
     if (n == 0) return 0;
@@ -78,8 +101,8 @@ int main(int, char** arguments) {
       for (std::string part; std::getline(line, part, '|');) parts.push_back(part);
       if (parts[0] == "add") phone.add({parts[1], parts[2], parts[3], parts[4], uint8_t(stoi(parts[5]))});
       if (parts[0] == "clear") phone.remove(parts[1]);
-      if (parts[0] == "leave") { relay.removePeer(id); phone.disconnect(); }
-      if (parts[0] == "return") relay.addPeer(info, phone);
+      if (parts[0] == "leave") { current->removePeer(id); phone.disconnect(); }
+      if (parts[0] == "return") current->addPeer(info, phone);
       if (parts[0] == "actions") {
         std::cout << "actions ";
         for (size_t i = 0; i < phone.actions.size(); i++) std::cout << (i ? "," : "") << phone.actions[i];

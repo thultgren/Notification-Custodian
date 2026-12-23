@@ -5,10 +5,12 @@
     { "type": "cmd.dismiss", "cmd_id": "c1", "peer_id": "a1b2c3d4e5f6", "session_id": "5f0c", "uid": 12, "expected_label": "Clear" },
     { "type": "cmd.resync", "peer_id": "a1b2c3d4e5f6" },
     { "type": "cmd.resync", "peer_id": "a1b2c3d4e5f6", "immediate": true },
+    { "type": "cmd.update", "cmd_id": "c2", "size": 1500000, "sha256": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a" },
     { "type": "pong" }
   ],
   "invalid": [
     { "type": "cmd.dismiss", "cmd_id": "c1", "peer_id": "p", "uid": 12, "expected_label": "Clear" },
-    { "type": "cmd.resync" }
+    { "type": "cmd.resync" },
+    { "type": "cmd.update", "cmd_id": "c2", "size": 1500000, "sha256": "abc" }
   ]
 }

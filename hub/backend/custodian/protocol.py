@@ -68,6 +68,7 @@ class RelayHello(Message):
     relay_type: Literal["windows", "esp32", "linux", "simulated"]
     firmware_version: str = Field(max_length=32)
     max_peers: int = Field(default=1, ge=1, le=16)
+    board: str = Field(default="", max_length=32)
     features: list[Annotated[str, Field(max_length=32)]] = Field(default=[], max_length=16)
     peers: list[Peer] = Field(default=[], max_length=16)
 
@@ -154,6 +155,13 @@ class Dismiss(Message):
     expected_label: str = Field(max_length=64)
 
 
+class Update(Message):
+    type: Literal["cmd.update"] = "cmd.update"
+    cmd_id: Id
+    size: int = Field(ge=1)
+    sha256: str = Field(pattern="^[0-9a-f]{64}$")
+
+
 class Resync(Message):
     type: Literal["cmd.resync"] = "cmd.resync"
     peer_id: Id
@@ -164,7 +172,7 @@ RelayMessage = Annotated[
     RelayHello | PeerConnected | PeerDisconnected | SnapshotBegin | SnapshotEnd | AncsEvent | CommandAck | Ping | Pong,
     Field(discriminator="type"),
 ]
-HubMessage = Annotated[HubWelcome | Dismiss | Resync | Ping | Pong, Field(discriminator="type")]
+HubMessage = Annotated[HubWelcome | Dismiss | Resync | Update | Ping | Pong, Field(discriminator="type")]
 
 relay_messages: TypeAdapter[RelayMessage] = TypeAdapter(RelayMessage)
 hub_messages: TypeAdapter[HubMessage] = TypeAdapter(HubMessage)

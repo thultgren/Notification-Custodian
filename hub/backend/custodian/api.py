@@ -46,6 +46,7 @@ from .security import (
     normalize_code,
     verify_password,
 )
+from .updates import MAX_FIRMWARE_BYTES, install, read_firmware
 
 SESSION_LIFETIME = timedelta(days=30)
 PAIRING_LIFETIME = timedelta(minutes=10)
@@ -631,6 +632,7 @@ async def relays(user: Me, db: Db, hub: HubDep) -> list[dict[str, Any]]:
                 "id": row.id, "name": row.name, "relay_type": row.relay_type, "firmware_version": row.firmware_version,
                 "online": live is not None, "last_seen_at": row.last_seen_at,
                 "latency_ms": live.latency_ms if live else None, "peers": peers,
+                "can_update": live is not None and "update" in live.features, "update": hub.updates.get(row.id),
             }
         )  # fmt: skip
     return result
@@ -646,11 +648,47 @@ async def rename_relay(relay_id: str, body: Rename, user: Me, db: Db) -> None:
     await db.commit()
 
 
+@router.post("/relays/{relay_id}/firmware", status_code=202)
+async def update_relay(relay_id: str, request: Request, user: Me, db: Db, hub: HubDep) -> dict[str, str]:
+    await owned(db, Relay, relay_id, user)
+    live = hub.relays.get(relay_id)
+    if live is None or "update" not in live.features:
+        raise HTTPException(409, "This relay can't be updated from here right now")
+    if hub.updates.get(relay_id, {}).get("state") in ("sending", "restarting"):
+        raise HTTPException(409, "This relay is updating already")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_FIRMWARE_BYTES:
+            raise HTTPException(413, "This file is too big to be relay firmware")
+    try:
+        firmware = read_firmware(bytes(data), live.board)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    hub.updates[relay_id] = {"state": "sending", "detail": "", "version": firmware.version}
+    hub.spawn(install(hub, live, firmware))
+    return {"version": firmware.version}
+
+
+@router.get("/relay/firmware")
+async def download_firmware(request: Request, db: Db, hub: HubDep) -> Response:
+    """Called by a relay, with its own token."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    relay = await db.scalar(select(Relay).where(Relay.token_hash == digest(token)))
+    if scheme.lower() != "bearer" or relay is None:
+        raise HTTPException(401, "Unknown relay")
+    firmware = hub.firmware.get(relay.id)
+    if firmware is None:
+        raise HTTPException(404, "There is no update for this relay")
+    return Response(firmware.data, media_type="application/octet-stream")
+
+
 @router.delete("/relays/{relay_id}", status_code=204)
 async def revoke_relay(relay_id: str, user: Me, db: Db, hub: HubDep) -> None:
     await db.delete(await owned(db, Relay, relay_id, user))
     db.add(AuditEvent(user_id=user.id, kind="relay_revoked", data={"relay_id": relay_id}))
     await db.commit()
+    hub.updates.pop(relay_id, None)
     if live := hub.relays.get(relay_id):
         await hub.disconnect(live)
         await live.close(CloseCode.BAD_TOKEN)

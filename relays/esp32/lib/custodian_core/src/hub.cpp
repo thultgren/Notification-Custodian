@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "http.h"
+
 bool HubUrl::parse(std::string text, HubUrl& out) {
   while (!text.empty() && isspace((unsigned char)text.back())) text.pop_back();
   while (!text.empty() && isspace((unsigned char)text.front())) text.erase(0, 1);
@@ -94,14 +96,15 @@ static std::string sha1Base64(std::string text) {
   return base64(digest, sizeof digest);
 }
 
-static std::string hostHeader(const HubUrl& url) {
+namespace http {
+
+std::string hostHeader(const HubUrl& url) {
   bool standard = url.port == (url.tls ? 443 : 80);
   return "Host: " + url.host + (standard ? "" : ":" + std::to_string(url.port)) + "\r\n";
 }
 
-// Sends a request and reads the headers. Anything after them is left in `rest`.
-static bool request(Transport& transport, const Platform& platform, const std::string& text, std::string& headers,
-                    std::string& rest) {
+bool request(Transport& transport, const Platform& platform, const std::string& text, std::string& headers,
+             std::string& rest) {
   if (!transport.write(reinterpret_cast<const uint8_t*>(text.data()), text.size())) return false;
   uint64_t deadline = platform.now() + 15000;
   uint8_t chunk[512];
@@ -120,11 +123,11 @@ static bool request(Transport& transport, const Platform& platform, const std::s
   return false;
 }
 
-static int statusOf(const std::string& headers) {
+int statusOf(const std::string& headers) {
   return headers.rfind("HTTP/1.", 0) == 0 && headers.size() > 12 ? atoi(headers.c_str() + 9) : 0;
 }
 
-static std::string header(const std::string& headers, std::string name) {
+std::string header(const std::string& headers, std::string name) {
   std::string lower = headers;
   std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(tolower(c)); });
   size_t at = lower.find("\r\n" + name + ":");
@@ -135,6 +138,10 @@ static std::string header(const std::string& headers, std::string name) {
   while (!value.empty() && value.back() == ' ') value.pop_back();
   return value;
 }
+
+}  // namespace http
+
+using namespace http;
 
 bool pairWithHub(Transport& transport, const Platform& platform, const HubUrl& url, const std::string& code,
                  const std::string& name, std::string& token, std::string& error) {
@@ -330,6 +337,11 @@ void Relay::disconnected(const std::string& problem) {
 void Relay::poll() {
   if (state_ == State::kStopped) return;
   uint64_t now = platform_.now();
+  if (updater_ && !updateId_.empty()) {
+    updater_->poll(now);
+    if (updater_->state() == Updater::State::kDone) finishUpdate("ok");
+    else if (updater_->state() == Updater::State::kFailed) finishUpdate("error");
+  }
   if (!socket_.isOpen()) {
     if (now < retryAt_) return;
     state_ = State::kConnecting;
@@ -342,6 +354,10 @@ void Relay::poll() {
     doc["relay_type"] = "esp32";
     doc["firmware_version"] = version_;
     doc["max_peers"] = maxPeers_;
+    if (updater_) {
+      doc["board"] = board_;
+      doc["features"].add("update");
+    }
     std::string text;
     serializeJson(doc, text);
     socket_.send(text);
@@ -376,6 +392,11 @@ void Relay::poll() {
   disconnected("");
 }
 
+void Relay::finishUpdate(const char* status) {
+  socket_.send(ackMessage(updateId_, status, updater_->problem()));
+  updateId_.clear();
+}
+
 void Relay::onMessage(const std::string& text) {
   lastReceived_ = platform_.now();
   JsonDocument doc;
@@ -392,6 +413,10 @@ void Relay::onMessage(const std::string& text) {
     socket_.send("{\"type\":\"pong\"}");
   } else if (type == "cmd.resync") {
     if (Session* s = session(peer)) s->resync(doc["immediate"] | false);
+  } else if (type == "cmd.update" && updater_ && updateId_.empty()) {
+    updateId_ = doc["cmd_id"] | "";
+    updater_->start(platform_, url_, token_, doc["size"] | 0u, doc["sha256"] | "");
+    lastReceived_ = platform_.now();
   } else if (type == "cmd.dismiss") {
     std::string id = doc["cmd_id"] | "";
     Session* s = session(peer);

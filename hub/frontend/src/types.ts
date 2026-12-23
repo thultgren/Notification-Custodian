@@ -127,6 +127,8 @@ export interface Relay {
   online: boolean
   last_seen_at: string | null
   latency_ms: number | null
+  can_update: boolean
+  update: { state: 'sending' | 'restarting' | 'done' | 'failed'; detail: string; version: string } | null
   peers: {
     peer_id: string
     name: string

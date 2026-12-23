@@ -362,6 +362,12 @@
           "title": "Max Peers",
           "type": "integer"
         },
+        "board": {
+          "default": "",
+          "maxLength": 32,
+          "title": "Board",
+          "type": "string"
+        },
         "features": {
           "default": [],
           "items": {

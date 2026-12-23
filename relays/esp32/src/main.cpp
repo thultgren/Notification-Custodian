@@ -10,18 +10,24 @@
 #include "ble.h"
 #include "improv.h"
 #include "network.h"
+#include "update_slot.h"
 
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
 
 static Preferences preferences;
-static NetworkTransport transport;
+static NetworkTransport transport, download;
+static OtaSlot slot;
 static Ble ble;
 static std::unique_ptr<Relay> relay;
 static WebServer page(80);
 static bool pageOpen = false;
 static std::string deviceName, hubAddress, token;
 static uint64_t pairedAt = 0;
+static uint64_t restartAt = 0;
 static bool hasWifi = false;
+
+// The hub looks for this in a firmware file, to see what it is.
+static const char identity[] = "custodian-relay/" CUSTODIAN_BOARD "/" CUSTODIAN_VERSION "/";
 
 static uint64_t now() { return uint64_t(esp_timer_get_time() / 1000); }
 static const Platform platform{now, [] { return uint32_t(esp_random()); }, [] { delay(5); }};
@@ -169,6 +175,7 @@ static void startRelay() {
   relay.reset();
   if (token.empty() || !HubUrl::parse(hubAddress, url)) return;
   relay.reset(new Relay(transport, platform, url, token, CUSTODIAN_VERSION, CUSTODIAN_MAX_PHONES));
+  relay->allowUpdates(download, slot, CUSTODIAN_BOARD);
   ble.introducePhones(*relay);
 }
 
@@ -211,6 +218,7 @@ static void pollButton() {
 void setup() {
   Serial.setRxBufferSize(1024);
   Serial.begin(115200);
+  Serial.println(identity);
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial0.setRxBufferSize(1024);
   Serial0.begin(115200);
@@ -250,6 +258,10 @@ void loop() {
     pairedAt = 0;
     startRelay();
   }
+  bool reachedHub = relay && (relay->state() == Relay::State::kConnected || relay->state() == Relay::State::kStopped);
+  confirmUpdate(reachedHub, now());
+  if (relay && relay->needsRestart() && !restartAt) restartAt = now() + 1000;  // Lets the answer reach the hub.
+  if (restartAt && now() > restartAt) ESP.restart();
   updateLight();
   pollButton();
 }

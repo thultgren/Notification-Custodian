@@ -103,3 +103,30 @@ async def test_relay_with_the_hub(live, relay, monkeypatch):
     # A revoked relay stops for good.
     await live.call("DELETE", f"/relays/{peers['id']}")
     await until(lambda: any("Pair it again" in line for line in relay.lines))
+
+
+def firmware(board="testboard", version="9.9.9"):
+    head = b"\xe9" + bytes(31) + bytes.fromhex("3254cdab")
+    return head + f"custodian-relay/{board}/{version}/".encode() + bytes(range(256)) * 1200
+
+
+@pytest.mark.parametrize("relay", [esp32], indirect=True)
+async def test_firmware_update(live, relay):
+    relay.tell("add", "com.fitnow.loseit", "Log dinner", "", "Clear", "0")
+    row = (await until(lambda: live.call("GET", "/relays"), lambda r: r and r[0]["peers"], 15))[0]
+    assert row["can_update"] and row["firmware_version"] == "test"
+    path = f"/api/relays/{row['id']}/firmware"
+    for wrong in (b"", b"not firmware" * 100, firmware("esp32"), b"\xff" * 4096 + firmware()):
+        assert (await live.client.post(path, content=wrong)).status_code == 422
+    assert (await live.client.get("/api/relay/firmware")).status_code == 401
+
+    assert (await live.client.post(path, content=firmware())).status_code == 202
+    assert (await live.client.post(path, content=firmware())).status_code == 409
+    row = (await until(lambda: live.call("GET", "/relays"), lambda r: r[0]["update"]["state"] == "done", 15))[0]
+    assert row["firmware_version"] == "9.9.9"
+    assert f"restart {len(firmware())}" in relay.lines
+    assert live.hub.firmware == {}
+    # A relay that comes back with its old version has undone the update.
+    assert (await live.client.post(path, content=firmware(version="10.0"))).status_code == 202
+    row = (await until(lambda: live.call("GET", "/relays"), lambda r: r[0]["update"]["state"] == "failed", 15))[0]
+    assert "went back" in row["update"]["detail"]

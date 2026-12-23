@@ -1,5 +1,6 @@
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <cstdio>
 
 #include "fake_phone.h"
@@ -237,13 +238,70 @@ static void improvMessages() {
   CHECK(improv::stateMessage(improv::kReady) == std::string("IMPROV\x01\x01\x01\x02\xE2\n", 12));
 }
 
+static void firmwareUpdate() {
+  Sha256 empty, abc, longer;
+  CHECK(empty.hex() == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  abc.add(reinterpret_cast<const uint8_t*>("abc"), 3);
+  CHECK(abc.hex() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  for (int i = 0; i < 1000; i++) longer.add(reinterpret_cast<const uint8_t*>("aaaaaaaaaaaaa"), size_t(i % 2 ? 7 : 13));
+  CHECK(longer.hex() == "27dd1f61b867b6a0f6e9d8a41c43231de52107e53ae424de8f847b821db4b711");
+
+  struct Server : Transport {
+    std::string answer;
+    size_t at = 0;
+    bool connect(const HubUrl&, std::string&) override { return true; }
+    int read(uint8_t* buffer, size_t size) override {
+      if (at == answer.size()) return -1;
+      size = std::min({size, answer.size() - at, size_t(100)});
+      memcpy(buffer, answer.data() + at, size);
+      at += size;
+      return int(size);
+    }
+    bool write(const uint8_t*, size_t) override { return true; }
+    void close() override {}
+  };
+  struct Slot : FirmwareSlot {
+    std::string data;
+    bool cancelled = false, finished = false;
+    bool begin(size_t) override { return true; }
+    bool write(const uint8_t* bytes, size_t size) override { data.append(reinterpret_cast<const char*>(bytes), size); return true; }
+    bool finish() override { return finished = true; }
+    void cancel() override { cancelled = true; }
+  };
+  Platform platform{[] { return uint64_t(0); }, [] { return 1u; }, [] {}};
+  HubUrl url;
+  CHECK(HubUrl::parse("http://10.0.0.1", url));
+  std::string body(5000, 'x'), head = "HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n";
+  Sha256 sum;
+  sum.add(reinterpret_cast<const uint8_t*>(body.data()), body.size());
+  std::string hash = sum.hex();
+  auto run = [&](std::string answer, Slot& slot) {
+    Server server;
+    server.answer = answer;
+    Updater updater(server, slot);
+    updater.start(platform, url, "token", 5000, hash);
+    for (int i = 0; i < 100; i++) updater.poll(0);
+    return updater.state();
+  };
+  Slot good, damaged, cut, refused;
+  CHECK(run(head + body, good) == Updater::State::kDone);
+  CHECK(good.data == body && good.finished);
+  CHECK(run(head + "y" + body.substr(1), damaged) == Updater::State::kFailed);
+  CHECK(damaged.cancelled && !damaged.finished);
+  CHECK(run(head + body.substr(1), cut) == Updater::State::kFailed);
+  CHECK(cut.cancelled && !cut.finished);
+  CHECK(run("HTTP/1.1 404 Not Found\r\n\r\n", refused) == Updater::State::kFailed);
+  CHECK(refused.data.empty());
+}
+
 int main() {
   struct { const char* name; void (*run)(); } tests[] = {
       {"snapshot arrives in order", snapshotArrivesInOrder}, {"live changes", liveChanges},
       {"dismisses only what was asked for", dismissesOnlyWhatWasAskedFor}, {"failed dismissals", failedDismissals},
       {"unreadable alert", unreadableAlert}, {"resync limit", resyncLimit}, {"silent phone fails", silentPhoneFails},
       {"removal during fetch", removalDuringFetch}, {"text and time", textAndTime}, {"fragments", fragments},
-      {"addresses", addresses}, {"improv messages", improvMessages}};
+      {"addresses", addresses}, {"improv messages", improvMessages},
+      {"firmware update", firmwareUpdate}};
   for (auto& test : tests) {
     int before = failures;
     test.run();

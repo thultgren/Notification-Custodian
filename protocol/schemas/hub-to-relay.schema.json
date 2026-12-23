@@ -133,12 +133,46 @@
       ],
       "title": "Resync",
       "type": "object"
+    },
+    "Update": {
+      "properties": {
+        "type": {
+          "const": "cmd.update",
+          "default": "cmd.update",
+          "title": "Type",
+          "type": "string"
+        },
+        "cmd_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Cmd Id",
+          "type": "string"
+        },
+        "size": {
+          "minimum": 1,
+          "title": "Size",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd_id",
+        "size",
+        "sha256"
+      ],
+      "title": "Update",
+      "type": "object"
     }
   },
   "discriminator": {
     "mapping": {
       "cmd.dismiss": "#/$defs/Dismiss",
       "cmd.resync": "#/$defs/Resync",
+      "cmd.update": "#/$defs/Update",
       "hub.welcome": "#/$defs/HubWelcome",
       "ping": "#/$defs/Ping",
       "pong": "#/$defs/Pong"
@@ -154,6 +188,9 @@
     },
     {
       "$ref": "#/$defs/Resync"
+    },
+    {
+      "$ref": "#/$defs/Update"
     },
     {
       "$ref": "#/$defs/Ping"

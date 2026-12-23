@@ -4,6 +4,7 @@
 #include <string>
 
 #include "session.h"
+#include "update.h"
 
 struct HubUrl {
   bool tls = false;
@@ -69,6 +70,14 @@ class Relay {
       : socket_(transport, platform), platform_(platform), url_(std::move(url)), token_(std::move(token)),
         version_(std::move(version)), maxPeers_(maxPeers), timing_(timing) {}
 
+  // Lets the hub install new firmware. Needs a connection of its own for the download.
+  void allowUpdates(Transport& transport, FirmwareSlot& slot, std::string board) {
+    updater_.reset(new Updater(transport, slot));
+    board_ = std::move(board);
+  }
+  // New firmware is ready and the hub knows. Restart to use it.
+  bool needsRestart() const { return updater_ && updater_->state() == Updater::State::kDone && updateId_.empty(); }
+
   void addPeer(const PeerInfo& info, Link& link);
   void removePeer(const std::string& id);
   Session* session(const std::string& peerId);
@@ -84,12 +93,14 @@ class Relay {
   };
   void startSession(Peer& peer);
   void onMessage(const std::string& text);
+  void finishUpdate(const char* status);
   void disconnected(const std::string& problem);
 
   WebSocket socket_;
   Platform platform_;
   HubUrl url_;
-  std::string token_, version_;
+  std::string token_, version_, board_, updateId_;
+  std::unique_ptr<Updater> updater_;
   int maxPeers_;
   Timing timing_;
   std::map<std::string, Peer> peers_;

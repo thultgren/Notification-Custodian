@@ -36,6 +36,19 @@ function peerState(peer: Peer): string {
 function revoke(relay: Relay) {
   if (confirm(`Remove “${relay.name}”? It must be paired again to reconnect.`)) change(() => call('DELETE', `/relays/${relay.id}`))
 }
+function update(relay: Relay, event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) change(() => call('POST', `/relays/${relay.id}/firmware`, file))
+}
+function updateText({ update }: Relay): string {
+  if (!update) return ''
+  return {
+    sending: `Sending version ${update.version}…`, restarting: `Restarting with version ${update.version}…`,
+    done: `Updated to version ${update.version}.`, failed: `The update failed. ${update.detail}.`,
+  }[update.state]
+}
 function removePhone(phone: Phone) {
   if (confirm(`Remove “${phone.name}”? Its history is deleted too.`)) change(() => call('DELETE', `/phones/${phone.id}`))
 }
@@ -73,7 +86,9 @@ const setZone = (phone: Phone, timezone: string) => change(() => call('PUT', `/p
           <p class="hint"><span :class="relay.online ? 'text-accent' : 'text-warn'">{{ relay.online ? 'Online' : 'Offline' }}</span>
             · {{ TYPES[relay.relay_type] ?? relay.relay_type }}{{ relay.firmware_version && ` ${relay.firmware_version}` }}
             <template v-if="!relay.online && relay.last_seen_at"> · last seen {{ ago(relay.last_seen_at, now) }}</template></p>
+          <p v-if="relay.update" role="status" class="text-sm" :class="relay.update.state === 'failed' ? 'text-danger' : 'text-accent'">{{ updateText(relay) }}</p>
         </div>
+        <label v-if="relay.can_update" class="btn cursor-pointer focus-within:outline-2">Update<input type="file" accept=".bin" class="sr-only" :aria-label="`Firmware file for ${relay.name}`" :disabled="busy" @change="update(relay, $event)" /></label>
         <button class="btn btn-danger" :disabled="busy" @click="revoke(relay)">Remove</button>
       </div>
       <p v-if="!relay.peers.length" class="hint mt-3">No phone has connected to this relay yet.</p>

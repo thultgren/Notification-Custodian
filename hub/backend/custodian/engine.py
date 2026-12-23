@@ -61,6 +61,9 @@ class RelayConnection:
     send: Callable[[p.Message], Awaitable[None]]
     close: Callable[[int], Awaitable[None]]
     relay_type: str = ""
+    firmware_version: str = ""
+    board: str = ""
+    features: frozenset[str] = frozenset()
     peers: dict[str, PeerState] = field(default_factory=dict)
     last_seen: float = field(default_factory=time.monotonic)
     latency_ms: float | None = None
@@ -103,6 +106,8 @@ class Hub:
         self.relays: dict[str, RelayConnection] = {}
         self.users: dict[str, UserConfig] = {}
         self.phones: dict[str, PhoneConfig] = {}
+        self.firmware: dict[str, Any] = {}  # Files that relays are downloading. See updates.py.
+        self.updates: dict[str, dict[str, str]] = {}
         self._listeners: dict[str, set[asyncio.Queue[str]]] = defaultdict(set)
         self._phone_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         self._write_lock = asyncio.Lock()
@@ -126,7 +131,7 @@ class Hub:
                 )  # fmt: skip
                 alert.decision.reason = "Waiting for a relay after a restart"
                 self.book.alerts[alert.id] = alert
-        self._spawn(self._sweep_loop())
+        self.spawn(self._sweep_loop())
 
     async def stop(self) -> None:
         for connection in list(self.relays.values()):
@@ -136,7 +141,7 @@ class Hub:
         await asyncio.gather(*self._tasks, return_exceptions=True)
         await self.http.aclose()
 
-    def _spawn(self, work: Any) -> None:
+    def spawn(self, work: Any) -> None:
         task = asyncio.create_task(work)
         self._tasks.add(task)
         task.add_done_callback(self._task_done)
@@ -196,9 +201,10 @@ class Hub:
     async def connect(self, connection: RelayConnection, hello: p.RelayHello) -> None:
         if old := self.relays.get(connection.relay_id):
             self._forget(old)
-            self._spawn(old.close(p.CloseCode.REPLACED))
+            self.spawn(old.close(p.CloseCode.REPLACED))
         self.relays[connection.relay_id] = connection
-        connection.relay_type = hello.relay_type
+        connection.relay_type, connection.firmware_version = hello.relay_type, hello.firmware_version
+        connection.board, connection.features = hello.board, frozenset(hello.features)
         async with self._write_lock, self.db() as db:
             await db.execute(
                 update(Relay)
@@ -368,7 +374,7 @@ class Hub:
         alert.decision = decision
         if webhooks:
             for rule in hooks:
-                self._spawn(self._webhook(rule, alert, privacy, user.global_dry_run or rule.dry_run))
+                self.spawn(self._webhook(rule, alert, privacy, user.global_dry_run or rule.dry_run))
 
     async def decide_again(self, alert: Alert) -> None:
         self._decide(alert, webhooks=False)
@@ -475,7 +481,7 @@ class Hub:
         for connection in list(self.relays.values()):
             if time.monotonic() - connection.last_seen > p.OFFLINE_SECONDS:
                 await self.disconnect(connection)
-                self._spawn(connection.close(1001))
+                self.spawn(connection.close(1001))
         for phone_id in list(self.phones):
             cleared = self.book.reconcile(phone_id, now)
             if cleared:
@@ -513,7 +519,7 @@ class Hub:
     def _start_dismissal(self, alert: Alert, by: str) -> None:
         alert.status = "dismissing"
         alert.next_attempt_at = None
-        self._spawn(self.dismiss(alert, by))
+        self.spawn(self.dismiss(alert, by))
 
     async def dismiss(self, alert: Alert, by: str) -> bool:
         """Sends a dismissal through the best relay, and tries others if it fails."""
@@ -572,20 +578,23 @@ class Hub:
             cmd_id=utcnow().strftime("%H%M%S%f") + key.session_id[:16], peer_id=key.peer_id,
             session_id=key.session_id, uid=uid, expected_label=label,
         )  # fmt: skip
+        started = time.monotonic()
+        ack = await self.ask(connection, command, ACK_TIMEOUT)
+        if ack is None:
+            return "offline" if self.relays.get(key.relay_id) is not connection else "timeout"
+        connection.latency_ms = (time.monotonic() - started) * 1000
+        return ack.status
+
+    async def ask(self, connection: RelayConnection, command: Any, seconds: float) -> p.CommandAck | None:
+        """Sends a command and waits for its answer. None if the relay left or took too long."""
         future: asyncio.Future[p.CommandAck] = asyncio.get_running_loop().create_future()
         connection.pending[command.cmd_id] = future
-        started = time.monotonic()
         try:
             await connection.send(command)
-            done, _ = await asyncio.wait({future}, timeout=ACK_TIMEOUT)
-            if not done:
-                return "timeout"
-            if future.cancelled():
-                return "offline"
-            connection.latency_ms = (time.monotonic() - started) * 1000
-            return future.result().status
+            done, _ = await asyncio.wait({future}, timeout=seconds)
+            return future.result() if done and not future.cancelled() else None
         except Exception:
-            return "offline"
+            return None
         finally:
             connection.pending.pop(command.cmd_id, None)
 

@@ -120,3 +120,15 @@ contain notification text.
 Unsubscribe, subscribe again and send a new snapshot. If a phone's last session started
 less than 30 seconds ago, wait until then. Join repeated requests into one. If `immediate` is
 true, don't wait. The hub sets it when the user has just claimed a phone.
+
+### `cmd.update`
+
+Only for relays that list `update` in the `features` of `relay.hello`. They also send their
+`board`, so that the hub can refuse firmware made for another one.
+
+1. Download `size` bytes from `GET /api/relay/firmware` with the relay's own token.
+2. Install them only if the SHA-256 is `sha256`. **Keep the old version until the new one has
+   connected to the hub**, and go back to it if that takes more than 5 minutes.
+3. Answer `ok` and restart, or answer `error` with a `detail` for the user.
+
+The relay has 5 minutes to answer, and keeps handling alerts meanwhile.

@@ -194,7 +194,7 @@ class Triage:
             alert.ai_key = key
             if not same_question:
                 alert.ai, alert.ai_note = None, ""
-                self.hub._spawn(self._run(alert, key, rule))
+                self.hub.spawn(self._run(alert, key, rule))
         verdict = alert.ai
         if verdict is None:
             decision.reason = alert.ai_note or "Asking the AI"
