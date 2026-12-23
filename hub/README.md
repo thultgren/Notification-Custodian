@@ -79,6 +79,19 @@ Cloudflare Tunnel. Only use one you trust with them.
 In `local` mode, Docker can make outside visitors look like private addresses. The address
 check is a safety net, not a firewall. Don't forward a router port to a `local` hub.
 
+## Send alerts to MQTT (optional)
+
+Set `CUSTODIAN_MQTT_URL`, for example `mqtt://user:password@192.168.1.20`. Then each person who
+wants it turns it on in Settings. Anyone who can read the broker can read their alerts.
+
+| Topic | Content |
+|---|---|
+| `custodian/<username>/event` | JSON with `event`: `added`, `modified` or `cleared` |
+| `custodian/<username>/count` | How many alerts are waiting. Retained |
+
+Each app's **Store** setting applies: apps set to store nothing aren't sent, and text is only
+sent for apps that store everything. A broker outside your network needs `mqtts://`.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -88,6 +101,7 @@ check is a safety net, not a firewall. Don't forward a router port to a `local` 
 | `CUSTODIAN_DEPLOYMENT_MODE` | `local` | `local` or `public` |
 | `CUSTODIAN_PUBLIC_URL` | | Required in public mode |
 | `CUSTODIAN_TRUSTED_PROXIES` | | Proxy addresses or networks, separated by commas |
+| `CUSTODIAN_MQTT_URL`, `CUSTODIAN_MQTT_PREFIX` | none, `custodian` | See above |
 | `CUSTODIAN_HOST`, `CUSTODIAN_PORT` | `0.0.0.0`, `8080` | Where to listen |
 
 **Back up the data folder** to keep your rules and history. Treat backups as private.

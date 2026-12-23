@@ -237,6 +237,25 @@ async def test_modified_alert_runs_rules_again(live, phone):
     await live.alerts(0)
 
 
+async def test_clean_history_after_stricter_settings(live, phone):
+    await live.setup(history_enabled=True)
+    for app in ("a", "b", "c"):
+        await phone.add(SimAlert(f"com.example.{app}", f"Secret {app}"))
+    await live.relay(phone)
+    await live.alerts(3)
+    for alert in list(phone.alerts):
+        await phone.remove(alert)
+    await live.alerts(0)
+    assert (await live.call("GET", "/privacy"))["history_beyond"] == 0
+    for app, storage in (("a", "none"), ("b", "metadata_only")):
+        await live.call("PUT", "/privacy", json={"scope": "app", "key": f"com.example.{app}", "storage": storage})
+    assert (await live.call("GET", "/privacy"))["history_beyond"] == 2
+    await live.call("POST", "/privacy/clean-history")
+    assert (await live.call("GET", "/privacy"))["history_beyond"] == 0
+    kept = {h["app_id"][-1]: h["title"] for h in await live.call("GET", "/history")}
+    assert kept == {"b": None, "c": "Secret c"}
+
+
 async def test_webhook_respects_storage(live, phone):
     await live.setup()
     sent = []

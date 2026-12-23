@@ -8,7 +8,7 @@ import type { Me } from '../types'
 const me = store.me!
 const form = reactive({
   timezone: me.timezone, global_dry_run: me.global_dry_run, history_enabled: me.history_enabled,
-  history_retention_days: me.history_retention_days, labels: me.dismiss_labels.join(', '),
+  history_retention_days: me.history_retention_days, labels: me.dismiss_labels.join(', '), mqtt_enabled: me.mqtt_enabled,
 })
 const saved = ref(false)
 const { busy, error, run } = useAction()
@@ -32,6 +32,7 @@ const signOut = () => run(async () => { await call('POST', '/logout'); signedOut
     <div><label class="label" for="zone">Time zone</label><select id="zone" v-model="form.timezone" class="field"><option v-for="z in zones" :key="z">{{ z }}</option></select></div>
     <div><label class="label" for="labels">Words that mean “dismiss”</label><input id="labels" v-model="form.labels" class="field" autocomplete="off" />
       <p class="hint mt-1">The hub only presses an alert's button if its label is here. Separate them with commas. Add your language's word for “Clear” if your iPhone isn't in English. Calls are never touched.</p></div>
+    <label v-if="me.mqtt_available" class="flex gap-3 text-sm"><input v-model="form.mqtt_enabled" type="checkbox" class="mt-1 self-start accent-accent" /><span><strong class="font-medium">Send my alerts to MQTT</strong><br /><span class="text-soft">For home automation. Anyone who can read this hub's MQTT broker can read them. Each app's “Store” setting decides what is sent.</span></span></label>
     <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>
     <div class="flex items-center gap-3"><button class="btn btn-main" :disabled="busy">Save</button><span v-if="saved" role="status" class="text-sm text-accent">Saved</span></div>
   </form>

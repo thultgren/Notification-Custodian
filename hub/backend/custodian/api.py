@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import hmac
 from datetime import datetime, timedelta
+from itertools import chain
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -159,6 +160,7 @@ def me_json(request: Request, user: User, token: str) -> dict[str, Any]:
         "history_enabled": user.history_enabled, "history_retention_days": user.history_retention_days,
         "global_dry_run": user.global_dry_run, "dismiss_labels": user.dismiss_labels,
         "ai_catch_all": user.ai_catch_all, "ai_daily_limit": user.ai_daily_limit, "redact_words": user.redact_words,
+        "mqtt_enabled": user.mqtt_enabled, "mqtt_available": request.app.state.hub.mqtt is not None,
         "csrf_token": csrf_for(request, token), "version": __version__,
     }  # fmt: skip
 
@@ -245,6 +247,7 @@ class SettingsPatch(Body):
     history_retention_days: int | None = Field(default=None, ge=1, le=3650)
     global_dry_run: bool | None = None
     dismiss_labels: list[Annotated[str, Field(min_length=1, max_length=64)]] | None = Field(default=None, max_length=20)
+    mqtt_enabled: bool | None = None
     ai_catch_all: CatchAll | None = None
     ai_daily_limit: int | None = Field(default=None, ge=0, le=100_000)
     redact_words: list[Annotated[str, Field(min_length=2, max_length=64)]] | None = Field(default=None, max_length=200)
@@ -523,11 +526,41 @@ def policy_json(row: PrivacyPolicy) -> dict[str, Any]:
     return {n: getattr(row, n) for n in ("id", "scope", "key", *LEVELS, "from_preset")}
 
 
+async def beyond_policy(db: AsyncSession, hub: Hub, user: User) -> dict[str, list[Any]]:
+    """Finds saved history that the current settings wouldn't store. Settings can get stricter later."""
+    found: dict[str, list[Any]] = {"none": [], "metadata_only": []}
+    mine = HistoryEntry.user_id == user.id
+    for app_id, category in await db.execute(select(HistoryEntry.app_id, HistoryEntry.category).where(mine).distinct()):
+        storage = hub.policy(hub.users[user.id], app_id, category).storage
+        if storage in found:
+            found[storage].append(and_(mine, HistoryEntry.app_id == app_id, HistoryEntry.category == category))
+    text = or_(HistoryEntry.title.is_not(None), HistoryEntry.subtitle.is_not(None), HistoryEntry.message.is_not(None))
+    found["metadata_only"] = [and_(where, text) for where in found["metadata_only"]]
+    return found
+
+
+@router.post("/privacy/clean-history", status_code=204)
+async def clean_history(user: Me, db: Db, hub: HubDep) -> None:
+    found = await beyond_policy(db, hub, user)
+    for where in found["none"]:
+        await db.execute(delete(AiDecision).where(AiDecision.alert_id.in_(select(HistoryEntry.id).where(where))))
+        await db.execute(delete(HistoryEntry).where(where))
+    for where in found["metadata_only"]:
+        ids = select(HistoryEntry.id).where(where)
+        await db.execute(update(AiDecision).where(AiDecision.alert_id.in_(ids)).values(reason=None))
+        await db.execute(update(HistoryEntry).where(where).values(title=None, subtitle=None, message=None))
+    db.add(AuditEvent(user_id=user.id, kind="history_cleaned", data={}))
+    await db.commit()
+
+
 @router.get("/privacy")
-async def privacy(user: Me, db: Db) -> dict[str, Any]:
+async def privacy(user: Me, db: Db, hub: HubDep) -> dict[str, Any]:
+    beyond = 0
+    for where in chain.from_iterable((await beyond_policy(db, hub, user)).values()):
+        beyond += await db.scalar(select(func.count()).select_from(HistoryEntry).where(where)) or 0
     rows = list(await db.scalars(select(PrivacyPolicy).where(PrivacyPolicy.user_id == user.id)))
     rows.sort(key=lambda r: (-SCOPES.index(r.scope), r.key.casefold()))
-    return {"policies": [policy_json(r) for r in rows], "levels": LEVELS, "presets": PRESETS}
+    return {"policies": [policy_json(r) for r in rows], "levels": LEVELS, "presets": PRESETS, "history_beyond": beyond}
 
 
 @router.put("/privacy")

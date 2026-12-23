@@ -19,6 +19,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: pipx install uv
+      - run: sudo apt-get update -q && sudo apt-get install -yq mosquitto
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .

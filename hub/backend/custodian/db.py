@@ -61,6 +61,7 @@ class User(Base):
     ai_catch_all: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     ai_daily_limit: Mapped[int] = mapped_column(default=200, server_default="200")
     redact_words: Mapped[list[str]] = mapped_column(default=list, server_default="[]")
+    mqtt_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
     totp_secret: Mapped[str] = mapped_column(default="", server_default="")  # Encrypted.
     totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
     totp_last_step: Mapped[int] = mapped_column(default=0, server_default="0")

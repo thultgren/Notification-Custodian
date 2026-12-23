@@ -19,6 +19,7 @@ dependencies = [
   "anthropic>=1,<2",
   "cryptography>=51.0.1",
   "segno>=1.6,<2",
+  "aiomqtt>=2.5,<3",
 ]
 
 [project.scripts]

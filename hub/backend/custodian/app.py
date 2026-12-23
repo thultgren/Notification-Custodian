@@ -21,6 +21,7 @@ from .api import Limits, router
 from .config import Settings, is_private
 from .db import Relay, User, make_engine, make_sessions, utcnow
 from .engine import Hub, RelayConnection
+from .mqtt import Publisher
 from .security import digest, new_code
 
 log = logging.getLogger("custodian")
@@ -72,7 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = make_engine(settings.db_url)
         async with engine.begin() as connection:
             await connection.run_sync(migrate)
-        hub = Hub(make_sessions(engine), settings.secret)
+        mqtt = Publisher(settings.mqtt_url, settings.mqtt_prefix) if settings.mqtt_url else None
+        hub = Hub(make_sessions(engine), settings.secret, mqtt)
         app.state.hub = hub
         app.state.limits = Limits()
         app.state.setup_lock = asyncio.Lock()

@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8080
     static_dir: Path | None = None
+    mqtt_url: str = Field(default="", description="mqtt:// or mqtts://, with a username and password if needed")
+    mqtt_prefix: str = "custodian"
 
     @model_validator(mode="after")
     def check(self) -> Settings:
@@ -53,6 +55,8 @@ class Settings(BaseSettings):
             raise ValueError("CUSTODIAN_TRUSTED_PROXIES must list your proxies; '*' would trust everyone")
         if self.secret_key and len(self.secret_key) < 32:
             raise ValueError("CUSTODIAN_SECRET_KEY must have at least 32 characters")
+        if self.mqtt_url and not self.mqtt_url.startswith(("mqtt://", "mqtts://")):
+            raise ValueError("CUSTODIAN_MQTT_URL must start with mqtt:// or mqtts://")
         return self
 
     @cached_property

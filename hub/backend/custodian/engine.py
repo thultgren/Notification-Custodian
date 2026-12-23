@@ -33,6 +33,7 @@ from .db import (
     User,
     utcnow,
 )  # fmt: skip
+from .mqtt import Publisher
 from .privacy import Effective, Policy, resolve
 from .providers import Provider
 from .rules import Rule, evaluate
@@ -85,6 +86,8 @@ class UserConfig:
     providers: dict[str, Provider] = field(default_factory=dict)
     ai_daily_limit: int = 200
     redact_words: list[str] = field(default_factory=list)
+    username: str = ""
+    mqtt_enabled: bool = False
 
 
 @dataclass
@@ -97,12 +100,13 @@ class PhoneConfig:
 
 
 class Hub:
-    def __init__(self, sessions: async_sessionmaker, secret: bytes, http: httpx.AsyncClient | None = None) -> None:
+    def __init__(self, sessions: async_sessionmaker, secret: bytes, mqtt: Publisher | None = None) -> None:
         self.db = sessions
         self.secret = secret
-        self.http = http or httpx.AsyncClient(timeout=10, follow_redirects=False)
+        self.http = httpx.AsyncClient(timeout=10, follow_redirects=False)
         self.book = AlertBook()
         self.triage = Triage(self)
+        self.mqtt = mqtt
         self.relays: dict[str, RelayConnection] = {}
         self.users: dict[str, UserConfig] = {}
         self.phones: dict[str, PhoneConfig] = {}
@@ -132,6 +136,8 @@ class Hub:
                 alert.decision.reason = "Waiting for a relay after a restart"
                 self.book.alerts[alert.id] = alert
         self.spawn(self._sweep_loop())
+        if self.mqtt:
+            self.spawn(self.mqtt.run())
 
     async def stop(self) -> None:
         for connection in list(self.relays.values()):
@@ -157,7 +163,8 @@ class Hub:
         async with self.db() as db:
             user = await db.get(User, user_id)
             if user is None:
-                self.users.pop(user_id, None)
+                if (old := self.users.pop(user_id, None)) and self.mqtt:
+                    self.mqtt.count(old.username, None)
                 self._drop_phones(user_id, set())
                 return
             policies = [
@@ -178,6 +185,7 @@ class Hub:
         config = UserConfig(
             user_id, user.history_enabled, user.history_retention_days, user.global_dry_run,
             list(user.dismiss_labels), policies, rules, providers, user.ai_daily_limit, list(user.redact_words),
+            user.username, user.mqtt_enabled,
         )  # fmt: skip
         with_settings(config, user.ai_catch_all)
         self.users[user_id] = config
@@ -330,6 +338,8 @@ class Hub:
         first_time = change.kind != "rebound"
         self._decide(change.alert, webhooks=first_time)
         await self._save(change.alert)
+        if first_time:
+            self._publish(change.alert, change.kind)
         self._wake.set()
         self.notify(phone.user_id)
 
@@ -454,11 +464,18 @@ class Hub:
     async def _cleared(self, changes: list[Change]) -> None:
         for change in changes:
             await self._save(change.alert)
+            self._publish(change.alert, "cleared")
             if change.alert.dismissed_by:
                 await self.audit(
                     change.alert.user_id, "dismissed", app_id=change.alert.app_id, by=change.alert.dismissed_by,
                     rule_id=change.alert.decision.rule_id,
                 )  # fmt: skip
+
+    def _publish(self, alert: Alert, event: str) -> None:
+        user = self.users.get(alert.user_id)
+        if self.mqtt and user and user.mqtt_enabled and (phone := self.phones.get(alert.phone_id)):
+            privacy = self.policy(user, alert.app_id, alert.category)
+            self.mqtt.alert(user.username, phone.name, alert, privacy, event)
 
     async def audit(self, user_id: str, kind: str, **data: Any) -> None:
         async with self._write_lock, self.db() as db:
@@ -625,6 +642,9 @@ class Hub:
 
     def notify(self, user_id: str) -> None:
         """Tells open browsers to refresh. One waiting signal is enough."""
+        if self.mqtt and (user := self.users.get(user_id)):
+            count = sum(a.user_id == user_id for a in self.book.alerts.values())
+            self.mqtt.count(user.username, count if user.mqtt_enabled else None)
         for queue in self._listeners.get(user_id, ()):
             if queue.empty():
                 queue.put_nowait("changed")

@@ -8,6 +8,8 @@ export interface Me {
   dismiss_labels: string[]
   ai_catch_all: CatchAll | null
   ai_daily_limit: number
+  mqtt_enabled: boolean
+  mqtt_available: boolean
   redact_words: string[]
   csrf_token: string
   version: string

@@ -88,7 +88,7 @@ def decrypt_key(secret: bytes, value: str) -> str:
 # --- Where a provider runs ---
 
 
-async def _host_is_private(url: str) -> bool:
+async def host_is_private(url: str) -> bool:
     host = urlsplit(url).hostname or ""
     try:
         found = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
@@ -105,11 +105,11 @@ async def is_local(provider: Provider) -> bool:
     """
     if not provider.local or provider.kind != "openai" or provider.model.lower().endswith("cloud"):
         return False
-    return await _host_is_private(provider.url)
+    return await host_is_private(provider.url)
 
 
 async def _check_address(provider: Provider) -> None:
-    if urlsplit(provider.url).scheme != "https" and not await _host_is_private(provider.url):
+    if urlsplit(provider.url).scheme != "https" and not await host_is_private(provider.url):
         raise ProviderError("This address needs https://, or must be on your own network and reachable")
 
 

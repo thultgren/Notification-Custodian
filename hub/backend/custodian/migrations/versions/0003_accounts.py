@@ -20,6 +20,7 @@ def upgrade():
         sa.PrimaryKeyConstraint("code_hash", name=op.f("pk_access_codes")),
     )
     # Not in batch mode: that can rebuild the users table, and deleting the old one deletes everything they own.
+    op.add_column("users", sa.Column("mqtt_enabled", sa.Boolean(), server_default=sa.text("0"), nullable=False))
     op.add_column("users", sa.Column("totp_secret", sa.String(), server_default="", nullable=False))
     op.add_column("users", sa.Column("totp_enabled", sa.Boolean(), server_default=sa.text("0"), nullable=False))
     op.add_column("users", sa.Column("totp_last_step", sa.Integer(), server_default="0", nullable=False))
@@ -35,6 +36,7 @@ def downgrade():
     op.drop_column("users", "totp_last_step")
     op.drop_column("users", "totp_enabled")
     op.drop_column("users", "totp_secret")
+    op.drop_column("users", "mqtt_enabled")
 
     op.drop_table("access_codes")
     # ### end Alembic commands ###

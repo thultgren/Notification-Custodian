@@ -17,7 +17,15 @@ const filter = ref('')
 const open = ref('')
 const { busy, error, run } = useAction()
 const draft = reactive({ scope: 'app' as Policy['scope'], key: '' })
-const load = async () => { policies.value = (await call<{ policies: Policy[] }>('GET', '/privacy')).policies }
+const beyond = ref(0)
+async function load() {
+  const answer = await call<{ policies: Policy[]; history_beyond: number }>('GET', '/privacy')
+  policies.value = answer.policies
+  beyond.value = answer.history_beyond
+}
+function cleanHistory() {
+  if (confirm('Remove what these settings would no longer store from your saved history? This cannot be undone.')) change(() => call('POST', '/privacy/clean-history'))
+}
 onMounted(() => run(load))
 const change = (work: () => Promise<unknown>) => run(async () => { await work(); await load() })
 const groups = computed(() => (Object.keys(SCOPES) as Policy['scope'][])
@@ -56,6 +64,10 @@ function applyPreset(name: string) {
   <h1>Privacy</h1>
   <p class="hint mt-1 mb-5 max-w-prose">Choose what the hub may do with each app's alerts. A setting for an app wins over one for a group, then a category, then everything else. “Same as above” uses the next level.</p>
   <p v-if="error" role="alert" class="mb-4 text-sm text-danger">{{ error }}</p>
+  <div v-if="beyond" class="mb-6 rounded-lg bg-warn-bg px-4 py-3 text-sm sm:flex sm:items-center sm:gap-4">
+    <p class="flex-1">Your history has {{ beyond }} older {{ beyond === 1 ? 'alert' : 'alerts' }} with more detail than these settings allow now.</p>
+    <button class="btn mt-2 sm:mt-0" :disabled="busy" @click="cleanHistory">Clean up history</button>
+  </div>
   <section class="mb-6 flex flex-wrap items-center gap-2">
     <h2 class="mr-2">Start from a preset</h2>
     <button v-for="name in ['strict', 'balanced', 'open']" :key="name" class="btn capitalize" :disabled="busy" @click="applyPreset(name)">{{ name }}</button>
