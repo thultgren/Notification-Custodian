@@ -46,6 +46,7 @@ from .security import (
     normalize_code,
     verify_password,
 )
+from .two_step import check_second_step
 from .updates import MAX_FIRMWARE_BYTES, install, read_firmware
 
 SESSION_LIFETIME = timedelta(days=30)
@@ -117,20 +118,39 @@ Me = Annotated[User, Depends(current_user)]
 # --- Setup and sign-in ---
 
 
-class Setup(Body):
+class Account(Body):
     username: str = Field(min_length=1, max_length=64)
     password: str = Field(min_length=10, max_length=256)
     timezone: str = "UTC"
-    setup_code: str = ""
     history_enabled: bool = False
     history_retention_days: int | None = Field(default=30, ge=1, le=3650)
     privacy_preset: Literal["strict", "balanced", "open"] = "balanced"
     _zone = field_validator("timezone")(check_timezone)
 
 
+class Setup(Account):
+    setup_code: str = ""
+
+
 class Login(Body):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
+    code: str = Field(default="", max_length=32)
+
+
+async def add_account(db: AsyncSession, body: Account, role: str) -> User:
+    if await db.scalar(select(User.id).where(func.lower(User.username) == body.username.lower())):
+        raise HTTPException(409, "That username is taken")
+    user = User(
+        username=body.username, password_hash=await asyncio.to_thread(hash_password, body.password), role=role,
+        timezone=body.timezone, history_enabled=body.history_enabled,
+        history_retention_days=body.history_retention_days,
+    )  # fmt: skip
+    db.add(user)
+    await db.flush()
+    add_preset(db, user.id, body.privacy_preset, set())
+    await db.commit()
+    return user
 
 
 def me_json(request: Request, user: User, token: str) -> dict[str, Any]:
@@ -173,15 +193,7 @@ async def setup(body: Setup, request: Request, response: Response, db: Db, hub: 
         if expected and not hmac.compare_digest(normalize_code(body.setup_code), normalize_code(expected)):
             limits.setup.fail(client_ip(request))
             raise HTTPException(403, "Wrong setup code. It is in the hub's log")
-        user = User(
-            username=body.username, password_hash=await asyncio.to_thread(hash_password, body.password), role="admin",
-            timezone=body.timezone, history_enabled=body.history_enabled,
-            history_retention_days=body.history_retention_days,
-        )  # fmt: skip
-        db.add(user)
-        await db.flush()
-        add_preset(db, user.id, body.privacy_preset, set())
-        await db.commit()
+        user = await add_account(db, body, "admin")
     await hub.reload_user(user.id)
     return await sign_in(request, response, db, user)
 
@@ -198,6 +210,13 @@ async def login(body: Login, request: Request, response: Response, db: Db) -> di
             limiter.fail(key)
         raise HTTPException(401, "Wrong username or password")
     assert user
+    if user.totp_enabled:
+        if not body.code:
+            raise HTTPException(403, "Enter the code from your authenticator app")
+        if not check_second_step(user, request.app.state.hub.secret, body.code):
+            for key in keys:
+                limiter.fail(key)
+            raise HTTPException(403, "That code isn't right")
     limiter.reset(keys[0])
     return await sign_in(request, response, db, user)
 

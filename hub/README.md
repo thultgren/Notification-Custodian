@@ -41,6 +41,21 @@ make a rule with **Let AI decide**, or let AI judge everything that no rule matc
 Ollama only accepts connections from its own computer at first. For a hub in Docker, set
 `OLLAMA_HOST=0.0.0.0` for Ollama, and use a firewall to keep others out.
 
+## Share it with your household
+
+In **Settings > People**, an admin can invite others. Everyone has their own phones, rules and
+privacy settings, and the app never shows one person's alerts to another. Whoever runs the
+hub's computer could still read what it stores.
+
+Everyone can turn on **two-step sign-in** in Settings. Do that before you make a hub public.
+
+**Locked out?** An admin can make a code that resets a password. If you are the only admin, run
+this where the hub runs:
+
+```
+docker compose exec hub custodian-hub reset-password <username>
+```
+
 ## Reach it away from home
 
 Two ways, safest first:

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { call, signedOut, store, useAction, zones } from '../api'
+import AccountSecurity from '../components/AccountSecurity.vue'
+import Household from '../components/Household.vue'
 import type { Me } from '../types'
 
 const me = store.me!
@@ -33,5 +35,7 @@ const signOut = () => run(async () => { await call('POST', '/logout'); signedOut
     <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>
     <div class="flex items-center gap-3"><button class="btn btn-main" :disabled="busy">Save</button><span v-if="saved" role="status" class="text-sm text-accent">Saved</span></div>
   </form>
-  <section class="mt-10 border-t border-line pt-5 text-sm"><p class="mb-3 text-soft">Signed in as {{ store.me?.username }}. Version {{ store.me?.version }}.</p><button class="btn" :disabled="busy" @click="signOut">Sign out</button></section>
+  <AccountSecurity />
+  <Household v-if="store.me?.role === 'admin'" />
+  <section class="mt-10 max-w-lg border-t border-line pt-5 text-sm"><p class="mb-3 text-soft">Signed in as {{ store.me?.username }}. Version {{ store.me?.version }}.</p><button class="btn" :disabled="busy" @click="signOut">Sign out</button></section>
 </template>

@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, MetaData, String, UniqueConstraint, event
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, MetaData, String, UniqueConstraint, event, false
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
@@ -61,7 +61,20 @@ class User(Base):
     ai_catch_all: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
     ai_daily_limit: Mapped[int] = mapped_column(default=200, server_default="200")
     redact_words: Mapped[list[str]] = mapped_column(default=list, server_default="[]")
+    totp_secret: Mapped[str] = mapped_column(default="", server_default="")  # Encrypted.
+    totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    totp_last_step: Mapped[int] = mapped_column(default=0, server_default="0")
+    recovery_codes: Mapped[list[str]] = mapped_column(default=list, server_default="[]")  # Hashes.
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class AccessCode(Base):
+    """Invites someone new, or resets one person's password if it has a user_id."""
+
+    __tablename__ = "access_codes"
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime]
 
 
 class LoginSession(Base):

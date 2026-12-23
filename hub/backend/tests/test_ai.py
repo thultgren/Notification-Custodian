@@ -431,5 +431,6 @@ def test_migration_keeps_existing_users():
         connection.commit()
         command.upgrade(config, "head")
         assert connection.execute(text("SELECT ai_daily_limit, redact_words FROM users")).one() == (200, "[]")
+        assert connection.execute(text("SELECT count(*) FROM rules")).scalar() == 1
         command.downgrade(config, "0001")
         assert connection.execute(text("SELECT count(*) FROM rules")).scalar() == 1

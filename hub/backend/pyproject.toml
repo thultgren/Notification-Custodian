@@ -18,6 +18,7 @@ dependencies = [
   "tzdata",
   "anthropic>=1,<2",
   "cryptography>=51.0.1",
+  "segno>=1.6,<2",
 ]
 
 [project.scripts]

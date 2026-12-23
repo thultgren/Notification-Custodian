@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 
 from . import __version__
 from . import protocol as p
+from .accounts import router as accounts_router
 from .ai_api import router as ai_router
 from .api import Limits, router
 from .config import Settings, is_private
@@ -91,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.include_router(router)
     app.include_router(ai_router)
+    app.include_router(accounts_router)
     app.add_middleware(NetworkPolicy, settings=settings)
 
     @app.middleware("http")

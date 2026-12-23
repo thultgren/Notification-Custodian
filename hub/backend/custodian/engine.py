@@ -158,6 +158,7 @@ class Hub:
             user = await db.get(User, user_id)
             if user is None:
                 self.users.pop(user_id, None)
+                self._drop_phones(user_id, set())
                 return
             policies = [
                 Policy(r.scope, r.key, r.storage, r.ai, r.redaction, r.automatic_dismissal)
@@ -180,11 +181,7 @@ class Hub:
         )  # fmt: skip
         with_settings(config, user.ai_catch_all)
         self.users[user_id] = config
-        for phone_id in [k for k, v in self.phones.items() if v.user_id == user_id]:
-            if phone_id not in {ph.id for ph in phones}:
-                del self.phones[phone_id]
-                for alert in self.book.for_phone(phone_id):
-                    self.book.clear(alert)
+        self._drop_phones(user_id, {ph.id for ph in phones})
         for row in phones:
             known = self.phones.get(row.id)
             self.phones[row.id] = PhoneConfig(
@@ -195,6 +192,12 @@ class Hub:
             await self._save(alert)  # Storage may be stricter now.
         self._wake.set()
         self.notify(user_id)
+
+    def _drop_phones(self, user_id: str, keep: set[str]) -> None:
+        for phone_id in [k for k, v in self.phones.items() if v.user_id == user_id and k not in keep]:
+            del self.phones[phone_id]
+            for alert in self.book.for_phone(phone_id):
+                self.book.clear(alert)
 
     # --- Relay connections ---
 
