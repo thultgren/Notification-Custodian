@@ -94,12 +94,13 @@ Two refinements to the reviewed design:
 ## 5. Protocol v1
 
 Relays connect out to `ws(s)://<hub>/ws/relay` with `Authorization: Bearer <token>`.
-The final contract will be `protocol/PROTOCOL_V1.md`, written after the probe results.
+[protocol/PROTOCOL_V1.md](protocol/PROTOCOL_V1.md) is the contract. It stays a draft until
+the probe has run.
 
 | Direction | Type | Purpose |
 |---|---|---|
 | Relay to hub | `relay.hello` | Protocol version, relay type, firmware, capabilities, connected peers |
-| Relay to hub | `peer.connected`, `peer.disconnected` | Peer, name, RSSI, `session_id`, UTC offset |
+| Relay to hub | `peer.connected`, `peer.disconnected` | Peer, name, RSSI, UTC offset |
 | Relay to hub | `snapshot.begin`, `snapshot.end` | Bounds the replay for one `session_id`; `end` has `complete` |
 | Relay to hub | `ancs.event` | Added, modified or removed, with `session_id`, UID, flags, category and text |
 | Hub to relay | `cmd.dismiss` | `cmd_id`, peer, `session_id`, UID, expected label |
@@ -219,6 +220,8 @@ says so. With history off, nothing is written to history, whatever `storage` say
 - `none`: held in memory only. After a hub restart, a relay snapshot rebuilds it.
 - `metadata_only`: title, subtitle and message are stored as `NULL`. The text stays in
   memory while rules run.
+- `full`: text is stored in history, if history is on. **The active alerts table never holds
+  text.** After a restart, relays send it again. So with history off, no text reaches the disk.
 - Notification text is never written to logs, crash traces or audit events.
 
 ## 8. Rules and AI

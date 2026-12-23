@@ -1,0 +1,28 @@
+{
+  "direction": "relay-to-hub",
+  "valid": [
+    { "type": "relay.hello", "protocol_version": 1, "relay_type": "windows", "firmware_version": "0.1.0", "max_peers": 4,
+      "peers": [{ "peer_id": "a1b2c3d4e5f6", "name": "iPhone", "rssi": -58, "utc_offset_minutes": -300 }] },
+    { "type": "relay.hello", "protocol_version": 1, "relay_type": "esp32", "firmware_version": "0.1.0" },
+    { "type": "peer.connected", "peer_id": "a1b2c3d4e5f6", "name": "iPhone", "rssi": null, "utc_offset_minutes": null },
+    { "type": "peer.disconnected", "peer_id": "a1b2c3d4e5f6" },
+    { "type": "snapshot.begin", "peer_id": "a1b2c3d4e5f6", "session_id": "5f0c" },
+    { "type": "ancs.event", "peer_id": "a1b2c3d4e5f6", "session_id": "5f0c", "uid": 4294967295, "event": "added",
+      "flags": ["pre_existing", "negative_action"], "category": 7, "app_id": "com.example.news", "app_name": "News",
+      "title": "Breaking", "subtitle": "", "message": "Something happened \ud83c\udf1f", "date": "20261223T115900",
+      "positive_label": null, "negative_label": "Clear" },
+    { "type": "ancs.event", "peer_id": "a1b2c3d4e5f6", "session_id": "5f0c", "uid": 0, "event": "removed" },
+    { "type": "snapshot.end", "peer_id": "a1b2c3d4e5f6", "session_id": "5f0c", "complete": true },
+    { "type": "cmd.ack", "cmd_id": "c1", "status": "uid_gone", "detail": "0xA2" },
+    { "type": "ping", "a_future_field": true }
+  ],
+  "invalid": [
+    { "type": "relay.hello", "protocol_version": 1, "relay_type": "toaster", "firmware_version": "1" },
+    { "type": "ancs.event", "peer_id": "p", "session_id": "s", "uid": 4294967296, "event": "removed" },
+    { "type": "ancs.event", "peer_id": "p", "session_id": "s", "uid": 1, "event": "exploded" },
+    { "type": "ancs.event", "peer_id": "p", "uid": 1, "event": "removed" },
+    { "type": "snapshot.end", "peer_id": "p", "session_id": "s" },
+    { "type": "peer.connected", "peer_id": "" },
+    { "type": "cmd.ack", "cmd_id": "c1", "status": "maybe" }
+  ]
+}

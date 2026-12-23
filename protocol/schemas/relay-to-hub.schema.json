@@ -1,0 +1,498 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "relay-to-hub",
+  "$defs": {
+    "AckStatus": {
+      "enum": [
+        "ok",
+        "uid_gone",
+        "stale_session",
+        "label_not_allowed",
+        "peer_disconnected",
+        "error"
+      ],
+      "title": "AckStatus",
+      "type": "string"
+    },
+    "AncsEvent": {
+      "properties": {
+        "type": {
+          "const": "ancs.event",
+          "default": "ancs.event",
+          "title": "Type",
+          "type": "string"
+        },
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "uid": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "title": "Uid",
+          "type": "integer"
+        },
+        "event": {
+          "enum": [
+            "added",
+            "modified",
+            "removed"
+          ],
+          "title": "Event",
+          "type": "string"
+        },
+        "flags": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Flag"
+          },
+          "maxItems": 8,
+          "title": "Flags",
+          "type": "array"
+        },
+        "category": {
+          "default": 0,
+          "maximum": 255,
+          "minimum": 0,
+          "title": "Category",
+          "type": "integer"
+        },
+        "app_id": {
+          "default": "",
+          "maxLength": 255,
+          "title": "App Id",
+          "type": "string"
+        },
+        "app_name": {
+          "default": "",
+          "maxLength": 128,
+          "title": "App Name",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Title",
+          "type": "string"
+        },
+        "subtitle": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Subtitle",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 512,
+          "title": "Message",
+          "type": "string"
+        },
+        "date": {
+          "default": "",
+          "maxLength": 32,
+          "title": "Date",
+          "type": "string"
+        },
+        "positive_label": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Positive Label"
+        },
+        "negative_label": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Negative Label"
+        }
+      },
+      "required": [
+        "peer_id",
+        "session_id",
+        "uid",
+        "event"
+      ],
+      "title": "AncsEvent",
+      "type": "object"
+    },
+    "CommandAck": {
+      "properties": {
+        "type": {
+          "const": "cmd.ack",
+          "default": "cmd.ack",
+          "title": "Type",
+          "type": "string"
+        },
+        "cmd_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Cmd Id",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/AckStatus"
+        },
+        "detail": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd_id",
+        "status"
+      ],
+      "title": "CommandAck",
+      "type": "object"
+    },
+    "Flag": {
+      "enum": [
+        "silent",
+        "important",
+        "pre_existing",
+        "positive_action",
+        "negative_action"
+      ],
+      "title": "Flag",
+      "type": "string"
+    },
+    "Peer": {
+      "properties": {
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Name",
+          "type": "string"
+        },
+        "rssi": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": -127,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rssi"
+        },
+        "utc_offset_minutes": {
+          "anyOf": [
+            {
+              "maximum": 840,
+              "minimum": -720,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Utc Offset Minutes"
+        }
+      },
+      "required": [
+        "peer_id"
+      ],
+      "title": "Peer",
+      "type": "object"
+    },
+    "PeerConnected": {
+      "properties": {
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 128,
+          "title": "Name",
+          "type": "string"
+        },
+        "rssi": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": -127,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rssi"
+        },
+        "utc_offset_minutes": {
+          "anyOf": [
+            {
+              "maximum": 840,
+              "minimum": -720,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Utc Offset Minutes"
+        },
+        "type": {
+          "const": "peer.connected",
+          "default": "peer.connected",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "peer_id"
+      ],
+      "title": "PeerConnected",
+      "type": "object"
+    },
+    "PeerDisconnected": {
+      "properties": {
+        "type": {
+          "const": "peer.disconnected",
+          "default": "peer.disconnected",
+          "title": "Type",
+          "type": "string"
+        },
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "peer_id"
+      ],
+      "title": "PeerDisconnected",
+      "type": "object"
+    },
+    "Ping": {
+      "properties": {
+        "type": {
+          "const": "ping",
+          "default": "ping",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "Ping",
+      "type": "object"
+    },
+    "Pong": {
+      "properties": {
+        "type": {
+          "const": "pong",
+          "default": "pong",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "Pong",
+      "type": "object"
+    },
+    "RelayHello": {
+      "properties": {
+        "type": {
+          "const": "relay.hello",
+          "default": "relay.hello",
+          "title": "Type",
+          "type": "string"
+        },
+        "protocol_version": {
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "relay_type": {
+          "enum": [
+            "windows",
+            "esp32",
+            "linux",
+            "simulated"
+          ],
+          "title": "Relay Type",
+          "type": "string"
+        },
+        "firmware_version": {
+          "maxLength": 32,
+          "title": "Firmware Version",
+          "type": "string"
+        },
+        "max_peers": {
+          "default": 1,
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Max Peers",
+          "type": "integer"
+        },
+        "features": {
+          "default": [],
+          "items": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Features",
+          "type": "array"
+        },
+        "peers": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Peer"
+          },
+          "maxItems": 16,
+          "title": "Peers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "relay_type",
+        "firmware_version"
+      ],
+      "title": "RelayHello",
+      "type": "object"
+    },
+    "SnapshotBegin": {
+      "properties": {
+        "type": {
+          "const": "snapshot.begin",
+          "default": "snapshot.begin",
+          "title": "Type",
+          "type": "string"
+        },
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "peer_id",
+        "session_id"
+      ],
+      "title": "SnapshotBegin",
+      "type": "object"
+    },
+    "SnapshotEnd": {
+      "properties": {
+        "type": {
+          "const": "snapshot.end",
+          "default": "snapshot.end",
+          "title": "Type",
+          "type": "string"
+        },
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "peer_id",
+        "session_id",
+        "complete"
+      ],
+      "title": "SnapshotEnd",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "ancs.event": "#/$defs/AncsEvent",
+      "cmd.ack": "#/$defs/CommandAck",
+      "peer.connected": "#/$defs/PeerConnected",
+      "peer.disconnected": "#/$defs/PeerDisconnected",
+      "ping": "#/$defs/Ping",
+      "pong": "#/$defs/Pong",
+      "relay.hello": "#/$defs/RelayHello",
+      "snapshot.begin": "#/$defs/SnapshotBegin",
+      "snapshot.end": "#/$defs/SnapshotEnd"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RelayHello"
+    },
+    {
+      "$ref": "#/$defs/PeerConnected"
+    },
+    {
+      "$ref": "#/$defs/PeerDisconnected"
+    },
+    {
+      "$ref": "#/$defs/SnapshotBegin"
+    },
+    {
+      "$ref": "#/$defs/SnapshotEnd"
+    },
+    {
+      "$ref": "#/$defs/AncsEvent"
+    },
+    {
+      "$ref": "#/$defs/CommandAck"
+    },
+    {
+      "$ref": "#/$defs/Ping"
+    },
+    {
+      "$ref": "#/$defs/Pong"
+    }
+  ]
+}

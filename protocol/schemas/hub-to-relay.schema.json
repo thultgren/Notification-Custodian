@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "hub-to-relay",
+  "$defs": {
+    "Dismiss": {
+      "properties": {
+        "type": {
+          "const": "cmd.dismiss",
+          "default": "cmd.dismiss",
+          "title": "Type",
+          "type": "string"
+        },
+        "cmd_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Cmd Id",
+          "type": "string"
+        },
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        },
+        "session_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "uid": {
+          "maximum": 4294967295,
+          "minimum": 0,
+          "title": "Uid",
+          "type": "integer"
+        },
+        "expected_label": {
+          "maxLength": 64,
+          "title": "Expected Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd_id",
+        "peer_id",
+        "session_id",
+        "uid",
+        "expected_label"
+      ],
+      "title": "Dismiss",
+      "type": "object"
+    },
+    "HubWelcome": {
+      "properties": {
+        "type": {
+          "const": "hub.welcome",
+          "default": "hub.welcome",
+          "title": "Type",
+          "type": "string"
+        },
+        "protocol_version": {
+          "default": 1,
+          "title": "Protocol Version",
+          "type": "integer"
+        },
+        "relay_id": {
+          "title": "Relay Id",
+          "type": "string"
+        },
+        "server_time": {
+          "title": "Server Time",
+          "type": "string"
+        },
+        "heartbeat_seconds": {
+          "default": 20,
+          "title": "Heartbeat Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "relay_id",
+        "server_time"
+      ],
+      "title": "HubWelcome",
+      "type": "object"
+    },
+    "Ping": {
+      "properties": {
+        "type": {
+          "const": "ping",
+          "default": "ping",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "Ping",
+      "type": "object"
+    },
+    "Pong": {
+      "properties": {
+        "type": {
+          "const": "pong",
+          "default": "pong",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "Pong",
+      "type": "object"
+    },
+    "Resync": {
+      "properties": {
+        "type": {
+          "const": "cmd.resync",
+          "default": "cmd.resync",
+          "title": "Type",
+          "type": "string"
+        },
+        "peer_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Peer Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "peer_id"
+      ],
+      "title": "Resync",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "cmd.dismiss": "#/$defs/Dismiss",
+      "cmd.resync": "#/$defs/Resync",
+      "hub.welcome": "#/$defs/HubWelcome",
+      "ping": "#/$defs/Ping",
+      "pong": "#/$defs/Pong"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/HubWelcome"
+    },
+    {
+      "$ref": "#/$defs/Dismiss"
+    },
+    {
+      "$ref": "#/$defs/Resync"
+    },
+    {
+      "$ref": "#/$defs/Ping"
+    },
+    {
+      "$ref": "#/$defs/Pong"
+    }
+  ]
+}
