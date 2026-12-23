@@ -17,9 +17,12 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from . import protocol as p
+from .ai import Triage, load_provider, with_settings
 from .alerts import Alert, AlertBook, Change, Decision, SessionKey, alert_from_event
 from .db import (
     ActiveAlert,
+    AiDecision,
+    AiProvider,
     AuditEvent,
     HistoryEntry,
     Phone,
@@ -31,6 +34,7 @@ from .db import (
     utcnow,
 )  # fmt: skip
 from .privacy import Effective, Policy, resolve
+from .providers import Provider
 from .rules import Rule, evaluate
 
 log = logging.getLogger("custodian")
@@ -75,6 +79,9 @@ class UserConfig:
     dismiss_labels: list[str]
     policies: list[Policy]
     rules: list[Rule]
+    providers: dict[str, Provider] = field(default_factory=dict)
+    ai_daily_limit: int = 200
+    redact_words: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -92,6 +99,7 @@ class Hub:
         self.secret = secret
         self.http = http or httpx.AsyncClient(timeout=10, follow_redirects=False)
         self.book = AlertBook()
+        self.triage = Triage(self)
         self.relays: dict[str, RelayConnection] = {}
         self.users: dict[str, UserConfig] = {}
         self.phones: dict[str, PhoneConfig] = {}
@@ -157,10 +165,16 @@ class Hub:
                 )
             ]
             phones = list(await db.scalars(select(Phone).where(Phone.user_id == user_id)))
-        self.users[user_id] = UserConfig(
+            providers = {
+                r.id: load_provider(r, self.secret)
+                for r in await db.scalars(select(AiProvider).where(AiProvider.user_id == user_id))
+            }
+        config = UserConfig(
             user_id, user.history_enabled, user.history_retention_days, user.global_dry_run,
-            list(user.dismiss_labels), policies, rules,
+            list(user.dismiss_labels), policies, rules, providers, user.ai_daily_limit, list(user.redact_words),
         )  # fmt: skip
+        with_settings(config, user.ai_catch_all)
+        self.users[user_id] = config
         for phone_id in [k for k, v in self.phones.items() if v.user_id == user_id]:
             if phone_id not in {ph.id for ph in phones}:
                 del self.phones[phone_id]
@@ -330,10 +344,18 @@ class Hub:
             return
         privacy = self.policy(user, alert.app_id, alert.category)
         decision, hooks = evaluate(user.rules, alert, phone.zone)
+        blocked = self.dismiss_block(user, alert)
+        if not blocked and privacy.automatic_dismissal == "blocked":
+            blocked = "Your privacy settings block automatic dismissal for this app"
+        if decision.action != "ask_ai" or blocked:
+            alert.ai_key = alert.ai = None  # Also stops a question that is still waiting.
+        if decision.action == "ask_ai":
+            if blocked:  # Don't send text to a model when its answer couldn't change anything.
+                decision.reason, decision.action = blocked, "keep"
+            else:
+                rule = next(r for r in user.rules if r.id == decision.rule_id)
+                decision = self.triage.decide(alert, rule, privacy)
         if decision.action in DISMISS_ACTIONS:
-            blocked = self.dismiss_block(user, alert)
-            if not blocked and privacy.automatic_dismissal == "blocked":
-                blocked = "Your privacy settings block automatic dismissal for this app"
             if not blocked and decision.digest and not (user.history_enabled and privacy.storage == "full"):
                 blocked = "The digest needs history, with full storage for this app"
             if blocked:
@@ -347,6 +369,12 @@ class Hub:
         if webhooks:
             for rule in hooks:
                 self._spawn(self._webhook(rule, alert, privacy, user.global_dry_run or rule.dry_run))
+
+    async def decide_again(self, alert: Alert) -> None:
+        self._decide(alert, webhooks=False)
+        await self._save(alert)
+        self._wake.set()
+        self.notify(alert.user_id)
 
     async def _webhook(self, rule: Rule, alert: Alert, privacy: Effective, dry_run: bool) -> None:
         assert rule.webhook_url
@@ -372,10 +400,15 @@ class Hub:
                 # The policy may have changed since the alert arrived.
                 await db.execute(delete(ActiveAlert).where(ActiveAlert.id == alert.id))
                 await db.execute(delete(HistoryEntry).where(HistoryEntry.id == alert.id))
+                await db.execute(delete(AiDecision).where(AiDecision.alert_id == alert.id))
                 await db.commit()
                 return
+            if storage != "full":
+                await db.execute(update(AiDecision).where(AiDecision.alert_id == alert.id).values(reason=None))
             if alert.status == "cleared":
                 await db.execute(delete(ActiveAlert).where(ActiveAlert.id == alert.id))
+                if not user.history_enabled:
+                    await db.execute(delete(AiDecision).where(AiDecision.alert_id == alert.id))
             else:
                 await db.merge(
                     ActiveAlert(
@@ -566,6 +599,7 @@ class Hub:
                     await db.execute(
                         delete(HistoryEntry).where(HistoryEntry.user_id == user.id, HistoryEntry.created_at < cutoff)
                     )
+                    await db.execute(delete(AiDecision).where(AiDecision.user_id == user.id, AiDecision.at < cutoff))
             await db.execute(delete(AuditEvent).where(AuditEvent.at < now - timedelta(days=90)))
             await db.commit()
 

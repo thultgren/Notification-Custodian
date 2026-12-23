@@ -116,7 +116,8 @@ class Match(Strict):
         return (all if self.mode == "all" else any)(c.matches(alert) for c in self.conditions)
 
 
-Action = Literal["dismiss_now", "dismiss_after_ttl", "keep", "archive_to_digest", "escalate_webhook"]
+Action = Literal["dismiss_now", "dismiss_after_ttl", "keep", "archive_to_digest", "escalate_webhook", "ask_ai"]
+AI_TTL = 60 * 24 * 7  # The longest time an AI may choose, unless the rule says otherwise.
 
 
 class RuleBody(Strict):
@@ -128,6 +129,8 @@ class RuleBody(Strict):
     action: Action
     ttl_minutes: int | None = Field(default=None, ge=1, le=60 * 24 * 365)
     webhook_url: str | None = Field(default=None, max_length=2000)
+    provider_id: str | None = Field(default=None, max_length=32)
+    instructions: str | None = Field(default=None, max_length=2000)
     stop_processing: bool = False
 
     @field_validator("webhook_url")
@@ -143,6 +146,10 @@ class RuleBody(Strict):
             raise ValueError("dismiss_after_ttl needs ttl_minutes")
         if self.action == "escalate_webhook" and not self.webhook_url:
             raise ValueError("escalate_webhook needs webhook_url")
+        if self.action == "ask_ai":
+            if not self.provider_id or not (self.instructions or "").strip():
+                raise ValueError("ask_ai needs provider_id and instructions")
+            self.ttl_minutes = self.ttl_minutes or AI_TTL
         return self
 
 
@@ -151,7 +158,10 @@ class Rule(RuleBody):
 
 
 def evaluate(rules: list[Rule], alert: Alert, zone: ZoneInfo) -> tuple[Decision, list[Rule]]:
-    """Runs rules in order. The first one that isn't a webhook decides; webhooks add up."""
+    """Runs rules in order. The first one that isn't a webhook decides; webhooks add up.
+
+    The action may be ask_ai, which the caller has to turn into a real one.
+    """
     decision: Decision | None = None
     webhooks: list[Rule] = []
     for rule in rules:
@@ -164,7 +174,7 @@ def evaluate(rules: list[Rule], alert: Alert, zone: ZoneInfo) -> tuple[Decision,
             if rule.action == "dismiss_after_ttl":
                 assert rule.ttl_minutes is not None
                 decision.expires_at = alert.created_at + timedelta(minutes=rule.ttl_minutes)
-            elif rule.action != "keep":
+            elif rule.action not in ("keep", "ask_ai"):
                 decision.expires_at = alert.created_at
                 decision.digest = rule.action == "archive_to_digest"
         if rule.stop_processing:

@@ -11,7 +11,7 @@ import hmac
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 from .protocol import AncsEvent, Category, Flag
@@ -35,6 +35,16 @@ class Decision:
     dry_run: bool = False
     reason: str = ""
     digest: bool = False
+
+
+@dataclass(frozen=True)
+class AiVerdict:
+    """A model's answer about one alert, after checks and limits."""
+
+    action: str  # keep, dismiss_now, set_ttl, archive_to_digest
+    confidence: float
+    ttl_minutes: int | None = None
+    reason: str = ""
 
 
 @dataclass
@@ -62,6 +72,9 @@ class Alert:
     next_attempt_at: datetime | None = None
     last_error: str = ""
     dry_run_logged: bool = False
+    ai: AiVerdict | None = None
+    ai_key: tuple[Any, ...] | None = None  # What `ai` is the answer to. See ai.py.
+    ai_note: str = ""
     bindings: dict[SessionKey, int] = field(default_factory=dict)
 
     @property

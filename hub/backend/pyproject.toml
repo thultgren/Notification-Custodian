@@ -16,6 +16,8 @@ dependencies = [
   "google-re2>=1.1.20261208",
   "httpx>=0.29,<1",
   "tzdata",
+  "anthropic>=1,<2",
+  "cryptography>=51.0.1",
 ]
 
 [project.scripts]

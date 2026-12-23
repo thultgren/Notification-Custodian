@@ -58,6 +58,9 @@ class User(Base):
     history_retention_days: Mapped[int | None] = mapped_column(default=30)
     global_dry_run: Mapped[bool] = mapped_column(default=True)
     dismiss_labels: Mapped[list[str]] = mapped_column(default=lambda: ["Clear"])
+    ai_catch_all: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    ai_daily_limit: Mapped[int] = mapped_column(default=200, server_default="200")
+    redact_words: Mapped[list[str]] = mapped_column(default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
@@ -170,6 +173,55 @@ class HistoryEntry(Base):
     dry_run: Mapped[bool] = mapped_column(default=False)
     rule_id: Mapped[str | None] = mapped_column(String(32))
     rule_name: Mapped[str | None] = mapped_column(String(100))
+
+
+class AiProvider(Base):
+    __tablename__ = "ai_providers"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = user_key()
+    name: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16))
+    base_url: Mapped[str] = mapped_column(String(500), default="")
+    model: Mapped[str] = mapped_column(String(200))
+    api_key: Mapped[str] = mapped_column(default="")  # Encrypted. See providers.py.
+    local: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class AiDecision(Base):
+    """What a model decided. The reason can quote the alert, so it follows the storage setting."""
+
+    __tablename__ = "ai_decisions"
+    __table_args__ = (Index("ix_ai_decisions_cache", "user_id", "fingerprint"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    phone_id: Mapped[str] = mapped_column(ForeignKey("phones.id", ondelete="CASCADE"))
+    alert_id: Mapped[str] = mapped_column(String(32), index=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    rule_id: Mapped[str] = mapped_column(String(32))
+    rule_name: Mapped[str] = mapped_column(String(100))
+    rule_version: Mapped[str] = mapped_column(String(16))
+    provider_name: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(200))
+    app_id: Mapped[str] = mapped_column(String(255))
+    app_name: Mapped[str] = mapped_column(String(128), default="")
+    action: Mapped[str] = mapped_column(String(32))
+    ttl_minutes: Mapped[int | None]
+    confidence: Mapped[float]
+    reason: Mapped[str | None]
+    needs_review: Mapped[bool] = mapped_column(default=False)
+    verdict: Mapped[str | None] = mapped_column(String(16))  # The user's answer: keep or dismiss.
+    at: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+
+
+class AiUsage(Base):
+    __tablename__ = "ai_usage"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    calls: Mapped[int] = mapped_column(default=0)
+    input_tokens: Mapped[int] = mapped_column(default=0)
+    output_tokens: Mapped[int] = mapped_column(default=0)
 
 
 class AuditEvent(Base):

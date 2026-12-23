@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from . import __version__
 from .alerts import Alert
 from .db import (
+    AiDecision,
+    AiProvider,
     AuditEvent,
     HistoryEntry,
     LoginSession,
@@ -33,7 +35,7 @@ from .db import (
 from .engine import Hub
 from .privacy import LEVELS, PRESETS, SCOPES, preset
 from .protocol import CloseCode
-from .rules import Match, RuleBody
+from .rules import AI_TTL, Match, RuleBody
 from .security import (
     RateLimiter,
     digest,
@@ -135,6 +137,7 @@ def me_json(request: Request, user: User, token: str) -> dict[str, Any]:
         "username": user.username, "role": user.role, "timezone": user.timezone,
         "history_enabled": user.history_enabled, "history_retention_days": user.history_retention_days,
         "global_dry_run": user.global_dry_run, "dismiss_labels": user.dismiss_labels,
+        "ai_catch_all": user.ai_catch_all, "ai_daily_limit": user.ai_daily_limit, "redact_words": user.redact_words,
         "csrf_token": csrf_for(request, token), "version": __version__,
     }  # fmt: skip
 
@@ -210,12 +213,21 @@ async def me(request: Request, user: Me) -> dict[str, Any]:
     return me_json(request, user, request.cookies[COOKIE])
 
 
+class CatchAll(Body):
+    provider_id: str = Field(max_length=32)
+    instructions: str = Field(min_length=1, max_length=2000)
+    ttl_minutes: int = Field(default=AI_TTL, ge=1, le=60 * 24 * 365)
+
+
 class SettingsPatch(Body):
     timezone: str | None = None
     history_enabled: bool | None = None
     history_retention_days: int | None = Field(default=None, ge=1, le=3650)
     global_dry_run: bool | None = None
     dismiss_labels: list[Annotated[str, Field(min_length=1, max_length=64)]] | None = Field(default=None, max_length=20)
+    ai_catch_all: CatchAll | None = None
+    ai_daily_limit: int | None = Field(default=None, ge=0, le=100_000)
+    redact_words: list[Annotated[str, Field(min_length=2, max_length=64)]] | None = Field(default=None, max_length=200)
 
     @field_validator("timezone")
     @classmethod
@@ -225,10 +237,15 @@ class SettingsPatch(Body):
 
 @router.patch("/settings")
 async def patch_settings(body: SettingsPatch, request: Request, user: Me, db: Db, hub: HubDep) -> dict[str, Any]:
+    if body.ai_catch_all:
+        await owned(db, AiProvider, body.ai_catch_all.provider_id, user)
     for name in body.model_fields_set:
         value = getattr(body, name)
-        if value is None and name != "history_retention_days":  # None means keep history forever.
+        # None means keep history forever, or no catch-all.
+        if value is None and name not in ("history_retention_days", "ai_catch_all"):
             continue
+        if name == "ai_catch_all" and value:
+            value = value.model_dump()
         setattr(user, name, value)
     db.add(AuditEvent(user_id=user.id, kind="settings", data={"changed": sorted(body.model_fields_set)}))
     await db.commit()
@@ -326,6 +343,7 @@ async def history(
 @router.delete("/history", status_code=204)
 async def delete_history(user: Me, db: Db) -> None:
     await db.execute(delete(HistoryEntry).where(HistoryEntry.user_id == user.id))
+    await db.execute(delete(AiDecision).where(AiDecision.user_id == user.id))
     db.add(AuditEvent(user_id=user.id, kind="history_deleted", data={}))
     await db.commit()
 
@@ -355,6 +373,8 @@ def rule_json(row: RuleRow) -> dict[str, Any]:
 async def apply_rule(db: AsyncSession, user: User, row: RuleRow, body: RuleBody) -> None:
     if body.phone_id:
         await owned(db, Phone, body.phone_id, user)
+    if body.action == "ask_ai":
+        await owned(db, AiProvider, body.provider_id, user)
     row.body, row.phone_id = body.model_dump(mode="json"), body.phone_id
     db.add(row)
     db.add(AuditEvent(user_id=user.id, kind="rule_saved", data={"rule_id": row.id, "action": body.action}))
@@ -370,9 +390,10 @@ async def rules(user: Me, db: Db) -> list[dict[str, Any]]:
 
 
 @router.post("/rules", status_code=201)
-async def create_rule(body: RuleBody, user: Me, db: Db, hub: HubDep) -> dict[str, Any]:
-    last = await db.scalar(select(func.max(RuleRow.priority)).where(RuleRow.user_id == user.id))
-    row = RuleRow(user_id=user.id, priority=(last or 0) + 1)
+async def create_rule(body: RuleBody, user: Me, db: Db, hub: HubDep, first: bool = False) -> dict[str, Any]:
+    end = func.min if first else func.max
+    edge = await db.scalar(select(end(RuleRow.priority)).where(RuleRow.user_id == user.id)) or 0
+    row = RuleRow(user_id=user.id, priority=edge + (-1 if first else 1))
     await apply_rule(db, user, row, body)
     await hub.reload_user(user.id)
     return rule_json(row)
@@ -409,6 +430,14 @@ async def delete_rule(rule_id: str, user: Me, db: Db, hub: HubDep) -> None:
     await hub.reload_user(user.id)
 
 
+def past_alert(row: HistoryEntry) -> Alert:
+    return Alert(
+        phone_id=row.phone_id, user_id=row.user_id, app_id=row.app_id, app_name=row.app_name, title=row.title,
+        subtitle=row.subtitle, message=row.message, category=row.category, created_at=row.created_at,
+        received_at=row.created_at, fingerprint="", id=row.id,
+    )  # fmt: skip
+
+
 class MatchTest(Body):
     match: Match
     phone_id: str | None = None
@@ -431,15 +460,7 @@ async def test_match(body: MatchTest, user: Me, db: Db, hub: HubDep) -> dict[str
     rows = await db.scalars(
         select(HistoryEntry).where(HistoryEntry.user_id == user.id).order_by(HistoryEntry.created_at.desc()).limit(500)
     )
-    past = [
-        Alert(
-            phone_id=r.phone_id, user_id=r.user_id, app_id=r.app_id, app_name=r.app_name, title=r.title,
-            subtitle=r.subtitle, message=r.message, category=r.category, created_at=r.created_at,
-            received_at=r.created_at, fingerprint="", id=r.id,
-        )
-        for r in rows
-        if r.id not in hub.book.alerts
-    ]  # fmt: skip
+    past = [past_alert(r) for r in rows if r.id not in hub.book.alerts]
     found = [a for a in live + past if matches(a)]
     return {"tested": len(live) + len(past), "matched": len(found), "examples": [result(a) for a in found[:20]]}
 
