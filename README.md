@@ -5,10 +5,11 @@ near your phone reads and dismisses notifications over Bluetooth, and a hub that
 host decides what to do with them.
 
 **Status: early development.** Nothing here has been tried with a real iPhone yet. The hub
-and the Windows relay work together in tests that use a simulated one.
+works with all three relays in tests that use a simulated one.
 
 - [Set up the hub](hub/README.md), and try it with a pretend iPhone
-- [Set up the Windows relay](relays/windows/README.md), or run its probe to check your PC
+- Set up a relay: [Windows](relays/windows/README.md), [ESP32](relays/esp32/README.md) or
+  [Linux](relays/linux/README.md)
 - [PLAN.md](PLAN.md): design
 - [CHECKLIST.md](CHECKLIST.md): progress
 

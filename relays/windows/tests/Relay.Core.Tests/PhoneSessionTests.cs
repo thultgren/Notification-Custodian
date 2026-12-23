@@ -198,7 +198,8 @@ public sealed class PhoneSessionTests : IAsyncDisposable
             HubAddress.RequireSafeAsync(HubAddress.Parse("http://8.8.8.8"), TestContext.Current.CancellationToken));
         await HubAddress.RequireSafeAsync(HubAddress.Parse("http://100.101.1.2"), TestContext.Current.CancellationToken);
         Assert.False(HubAddress.IsPrivate(IPAddress.Parse("172.32.0.1")));
-        Assert.Throws<FormatException>(() => HubAddress.Parse("ftp://x"));
+        foreach (var bad in new[] { "", "ftp://x", "http://" })
+            Assert.Throws<FormatException>(() => HubAddress.Parse(bad));
     }
 
     [Fact]

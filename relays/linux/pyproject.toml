@@ -1,0 +1,33 @@
+[project]
+name = "notification-custodian-relay"
+version = "0.1.0"
+description = "Linux relay for Notification Custodian"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["dbus-fast>=5.2,<6", "websockets>=17,<18"]
+
+[project.scripts]
+custodian-relay = "custodian_relay.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9.2", "pytest-asyncio>=1.5", "ruff>=0.17"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["custodian_relay"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "RUF"]
+ignore = ["RUF001"]
+# D-Bus types in annotations look like undefined names.
+per-file-ignores = { "tests/*" = ["ASYNC110", "F821", "F722", "UP037", "N802"], "custodian_relay/bluez.py" = ["F821", "F722", "UP037"] }

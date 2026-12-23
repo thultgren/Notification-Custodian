@@ -32,10 +32,18 @@ The Bluetooth layer compiles, but it has not yet run against a real iPhone.
 - [ ] Reconnect after sleep, and after the iPhone goes out of range
 
 ## Phase 4: ESP32 relay
-- [ ] Not started
+
+- [x] Portable core, tested on a PC with sanitizers and against the real hub
+- [x] Firmware for ESP32-S3 and classic ESP32, compiled in CI
+- [x] Wi-Fi setup over USB, pairing page, light, reset button
+- [ ] Run on a real board with a real iPhone
+- [ ] Hub-triggered updates (OTA)
 
 ## Phase 5: Linux relay
-- [ ] Not started
+
+- [x] Relay, `pair`, `add-phone`, `run`, `doctor`, `install-service`
+- [x] Tested with a fake BlueZ and against the real hub
+- [ ] Run on a real computer with a real iPhone
 
 ## Phase 6: AI features
 - [ ] Not started

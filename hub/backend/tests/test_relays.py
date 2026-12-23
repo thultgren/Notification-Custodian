@@ -23,6 +23,12 @@ def esp32(folder):
     return "cmake", build, [str(folder / "relay_with_hub")]
 
 
+def linux(_):
+    source = RELAYS / "linux"
+    run = ["uv", "run", "--quiet", "--project", str(source)]
+    return "uv", [[*run, "true"]], [*run, "python", str(source / "tests/relay_with_hub.py")]
+
+
 class Relay:
     def __init__(self, process):
         self.process, self.lines = process, []
@@ -42,7 +48,7 @@ class Relay:
         await self.reader
 
 
-@pytest.fixture(params=[windows, esp32], ids=lambda p: p.__name__)
+@pytest.fixture(params=[windows, esp32, linux], ids=lambda p: p.__name__)
 async def relay(live, request, tmp_path):
     tool, build, command = request.param(tmp_path / "build")
     if not shutil.which(tool):

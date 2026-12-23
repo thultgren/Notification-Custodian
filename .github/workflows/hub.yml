@@ -1,9 +1,9 @@
 name: Hub
 on:
   push:
-    paths: ["hub/**", "protocol/**", "relays/windows/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
+    paths: ["hub/**", "protocol/**", "relays/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
   pull_request:
-    paths: ["hub/**", "protocol/**", "relays/windows/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
+    paths: ["hub/**", "protocol/**", "relays/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
 permissions:
   contents: read
 jobs:

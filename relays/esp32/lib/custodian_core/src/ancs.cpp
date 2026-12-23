@@ -119,7 +119,7 @@ std::string cleanText(const std::string& text, size_t maxBytes) {
 static bool plausible(int minutes) { return minutes >= -12 * 60 && minutes <= 14 * 60; }
 
 bool offsetFromLocalTimeInfo(const uint8_t* d, size_t length, int& minutes) {
-  if (length < 2 || d[1] == 255) return false;
+  if (length < 2 || (d[1] != 0 && d[1] != 2 && d[1] != 4 && d[1] != 8)) return false;
   minutes = int8_t(d[0]) * 15 + d[1] * 15;  // Both are in quarter hours. The second is daylight saving.
   return int8_t(d[0]) != -128 && plausible(minutes);
 }

@@ -8,7 +8,11 @@ Read [PLAN.md](PLAN.md) for the design and [CHECKLIST.md](CHECKLIST.md) for prog
 - Windows relay session tests: `cd relays/windows && dotnet test --project tests/Relay.Core.Tests`
 - Windows builds, on any OS: `cd relays/windows && dotnet publish src/Custodian.Relay.App -c Release`
   (or `src/Custodian.Probe`)
+- ESP32 core tests: `cd relays/esp32 && cmake -S test_host -B build && cmake --build build -j4 && ./build/core_tests`
+- ESP32 firmware: `cd relays/esp32 && pio run` (`-e esp32` for classic boards)
+- Linux relay: `cd relays/linux && uv run pytest && uv run ruff check .`
 - Hub: `cd hub/backend && uv run pytest && uv run ruff check . && uv run ruff format --check .`
+- Every relay against the real hub: `cd hub/backend && uv run pytest tests/test_relays.py`
 - Protocol schemas, after changing `protocol.py`: `cd hub/backend && uv run python -m custodian.protocol`
 - Web app: `cd hub/frontend && npm test && npm run build`
 

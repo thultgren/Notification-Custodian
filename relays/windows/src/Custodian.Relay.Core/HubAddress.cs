@@ -10,7 +10,7 @@ public static class HubAddress
 {
     public static Uri Parse(string text)
     {
-        text = text.Trim().TrimEnd('/');
+        text = text.Trim();
         if (!text.Contains("://")) text = "http://" + text;
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") || uri.UserInfo != "")
             throw new FormatException("Enter the hub's address, such as http://192.168.1.20:8080");
