@@ -31,14 +31,19 @@ jobs:
           key: pio-${{ matrix.env }}-${{ hashFiles('relays/esp32/platformio.ini') }}
       - run: pipx install platformio
       - run: pio run -e ${{ matrix.env }}
-      - name: Check that the hub can recognize the firmware
+      - name: Check the files
         run: |
           grep -aq "custodian-relay/${{ matrix.env }}/" .pio/build/${{ matrix.env }}/firmware.bin
           pipx run uv run --project ../../hub/backend python -c "
           import sys; from pathlib import Path; from custodian.updates import read_firmware
           build = Path('.pio/build/${{ matrix.env }}')
-          print(read_firmware((build / 'firmware.bin').read_bytes(), '${{ matrix.env }}').version)
-          try: read_firmware((build / 'firmware.factory.bin').read_bytes(), '${{ matrix.env }}')
+          app = (build / 'firmware.bin').read_bytes()
+          factory = (build / 'firmware.factory.bin').read_bytes()
+          print(read_firmware(app, '${{ matrix.env }}').version)
+          boot = 0 if '${{ matrix.env }}' == 'esp32s3' else 0x1000
+          assert factory[boot] == 0xE9 and factory[0x8000:0x8002] == bytes([0xAA, 0x50])
+          assert factory[0x10000:] == app
+          try: read_firmware(factory, '${{ matrix.env }}')
           except ValueError as e: print(e)
           else: sys.exit('The factory file was accepted')"
       - uses: actions/upload-artifact@v7

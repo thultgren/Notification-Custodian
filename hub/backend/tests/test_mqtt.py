@@ -12,16 +12,15 @@ from custodian.sim import SimAlert
 
 
 @pytest.fixture
-async def broker(tmp_path):
+async def broker():
     program = shutil.which("mosquitto") or shutil.which("mosquitto", path="/usr/sbin")
     if not program:
         pytest.skip("needs mosquitto")
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    config = tmp_path / "mosquitto.conf"
-    config.write_text(f"listener {port} 127.0.0.1\nallow_anonymous true\n")
-    process = await asyncio.create_subprocess_exec(program, "-c", str(config), stderr=asyncio.subprocess.DEVNULL)
+    # Without a configuration file, it only listens on this computer and needs no password.
+    process = await asyncio.create_subprocess_exec(program, "-p", str(port), stderr=asyncio.subprocess.DEVNULL)
     yield port
     process.terminate()
     await process.wait()
