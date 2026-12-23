@@ -1,9 +1,9 @@
 name: Hub
 on:
   push:
-    paths: ["hub/**", "protocol/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
+    paths: ["hub/**", "protocol/**", "relays/windows/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
   pull_request:
-    paths: ["hub/**", "protocol/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
+    paths: ["hub/**", "protocol/**", "relays/windows/**", "Dockerfile", ".dockerignore", ".github/workflows/hub.yml"]
 permissions:
   contents: read
 jobs:
@@ -15,6 +15,9 @@ jobs:
         working-directory: hub/backend
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
       - run: pipx install uv
       - run: uv sync --frozen
       - run: uv run ruff check .

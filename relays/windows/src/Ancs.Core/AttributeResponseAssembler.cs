@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 
 namespace Custodian.Ancs;
 
@@ -45,7 +44,7 @@ public sealed class AttributeResponseAssembler(uint uid, IReadOnlyList<AncsAttri
             var id = (AncsAttribute)rest[0];
             int length = BinaryPrimitives.ReadUInt16LittleEndian(rest[1..]);
             if (rest.Length < 3 + length) return AssemblyState.NeedMore;
-            values[id] = Encoding.UTF8.GetString(rest.Slice(3, length));
+            values[id] = Utf8Text.Decode(rest.Slice(3, length));
             rest = rest[(3 + length)..];
         }
         if (rest.Length > 0) return AssemblyState.Invalid;

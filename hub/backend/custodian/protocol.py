@@ -157,6 +157,7 @@ class Dismiss(Message):
 class Resync(Message):
     type: Literal["cmd.resync"] = "cmd.resync"
     peer_id: Id
+    immediate: bool = False
 
 
 RelayMessage = Annotated[

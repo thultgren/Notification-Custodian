@@ -285,7 +285,7 @@ class Hub:
         if not force and now - connection.resynced.get(peer_id, -RESYNC_INTERVAL) < RESYNC_INTERVAL:
             return
         connection.resynced[peer_id] = now
-        await connection.send(p.Resync(peer_id=peer_id))
+        await connection.send(p.Resync(peer_id=peer_id, immediate=force))
 
     # --- Alerts ---
 

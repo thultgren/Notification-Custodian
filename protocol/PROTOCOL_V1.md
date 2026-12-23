@@ -83,6 +83,7 @@ missing from a complete snapshot, so **never claim `complete` when unsure.**
 
 - Request at most 128 bytes of title, 128 of subtitle and 512 of message. Different limits
   would stop the hub from matching alerts across relays.
+- If the limit cuts a UTF-8 character in half, drop the partial character.
 - `date` is the raw ANCS date, without conversion.
 - Request a label only if its action flag is set.
 - Flags are `silent`, `important`, `pre_existing`, `positive_action` and `negative_action`.
@@ -117,5 +118,5 @@ contain notification text.
 ### `cmd.resync`
 
 Unsubscribe, subscribe again and send a new snapshot. If a phone's last session started
-less than 30 seconds ago, wait until then. Join repeated requests into one. The first
-resync after a phone is claimed may run at once.
+less than 30 seconds ago, wait until then. Join repeated requests into one. If `immediate` is
+true, don't wait. The hub sets it when the user has just claimed a phone.

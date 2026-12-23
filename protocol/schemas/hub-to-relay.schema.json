@@ -121,6 +121,11 @@
           "minLength": 1,
           "title": "Peer Id",
           "type": "string"
+        },
+        "immediate": {
+          "default": false,
+          "title": "Immediate",
+          "type": "boolean"
         }
       },
       "required": [

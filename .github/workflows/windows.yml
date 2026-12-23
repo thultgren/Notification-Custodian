@@ -19,7 +19,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test --project tests/Ancs.Core.Tests
+      - run: dotnet test --project tests/Relay.Core.Tests
       - run: dotnet publish src/Custodian.Probe -c Release -o publish
+      - run: dotnet publish src/Custodian.Relay.App -c Release -o publish-relay
       - name: Start the probe on a machine without Bluetooth
         shell: pwsh
         run: |
@@ -37,3 +39,29 @@ jobs:
           name: custodian-probe
           path: relays/windows/publish/custodian-probe.exe
           if-no-files-found: error
+      - name: Start the relay app
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path publish-relay/custodian-relay.exe
+          $headless = Start-Process $exe --headless -PassThru -Wait
+          if ($headless.ExitCode -ne 2) { Write-Error "Expected exit code 2, got $($headless.ExitCode)" }
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 10
+          if ($app.HasExited) { Write-Error "The app closed with $($app.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = [System.Drawing.Bitmap]::new($area.Width, $area.Height)
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+          $image.Save("$pwd/relay-window.png")
+          Stop-Process $app
+          Get-Content "$env:LOCALAPPDATA/NotificationCustodian/relay.log"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: custodian-relay
+          path: relays/windows/publish-relay/custodian-relay.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relay-window
+          path: relays/windows/relay-window.png

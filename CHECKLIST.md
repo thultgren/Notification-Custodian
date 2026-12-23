@@ -12,13 +12,24 @@
 The Bluetooth layer compiles, but it has not yet run against a real iPhone.
 
 ## Phase 1: Protocol
-- [ ] `PROTOCOL_V1.md`, JSON Schemas, fixtures, simulated relay
+
+- [x] `PROTOCOL_V1.md`, JSON Schemas, fixtures, simulated relay
+- [ ] Mark version 1 final, once phase 0 has run
 
 ## Phase 2: Hub core
-- [ ] Not started
+
+- [x] Pairing, relays, phones, alerts, reconciling, dismissal with failover
+- [x] Rules, dry run, privacy, history, webhooks
+- [x] Web app
+- [x] Docker image, built and started in CI
+- [ ] Try public mode behind a real HTTPS proxy
 
 ## Phase 3: Windows relay
-- [ ] Not started
+
+- [x] Relay core, tested with a fake phone and the real hub
+- [x] Tray app with pairing, phone list, start with Windows and `--headless`
+- [ ] Run with a real iPhone. The Bluetooth layer has only been compiled
+- [ ] Reconnect after sleep, and after the iPhone goes out of range
 
 ## Phase 4: ESP32 relay
 - [ ] Not started

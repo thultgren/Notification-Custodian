@@ -42,7 +42,7 @@ documentation. Never copy from GPL projects such as `ancs4linux`.
 | Part | Choice |
 |---|---|
 | Hub backend | Python 3.12+, FastAPI, SQLAlchemy 2.0 async, Alembic, SQLite (WAL), httpx |
-| Hub frontend | Vue 3, TypeScript, Vite, Tailwind CSS, Pinia; served by FastAPI |
+| Hub frontend | Vue 3, TypeScript, Vite, Tailwind CSS; served by FastAPI |
 | Regex | `google-re2` only. Not `pyre2`, which can fall back to Python's `re` |
 | Relay transport | JSON over WebSocket, protocol v1 |
 | Windows relay | C#, .NET 10 LTS, `net10.0-windows10.0.19041.0`, WinRT Bluetooth |

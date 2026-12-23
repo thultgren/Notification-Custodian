@@ -2,8 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/Ancs.Core/Ancs.Core.csproj" />
     <Project Path="src/Custodian.Probe/Custodian.Probe.csproj" />
+    <Project Path="src/Custodian.Relay.App/Custodian.Relay.App.csproj" />
+    <Project Path="src/Custodian.Relay.Core/Custodian.Relay.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Ancs.Core.Tests/Ancs.Core.Tests.csproj" />
+    <Project Path="tests/Relay.Core.Tests/Relay.Core.Tests.csproj" />
+    <Project Path="tests/Relay.EndToEnd/Relay.EndToEnd.csproj" />
   </Folder>
 </Solution>

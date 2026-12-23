@@ -1,7 +1,27 @@
 # Windows relay
 
-For now, this holds the ANCS core library and a test program, the **probe**. It answers
-the open questions in [PLAN.md](../../PLAN.md) before the real relay is built.
+This folder holds two programs:
+
+- **custodian-relay** connects your iPhone to the hub. It hasn't been tried with a real
+  iPhone yet.
+- **custodian-probe** tests whether your PC and iPhone work together. It answers the open
+  questions in [PLAN.md](../../PLAN.md), so run it first.
+
+Both come from the latest successful **Windows** run in the repository's Actions tab.
+
+## Set up the relay
+
+1. Pair the iPhone and share its notifications, as in steps 2 to 4 below.
+2. Start [the hub](../../hub/README.md). In its web app, choose **Relays > Pair a relay**.
+3. Run `custodian-relay.exe`. Enter the hub's address and the code, then choose **Pair**.
+4. Tick your iPhone in the list.
+5. In the web app, claim the iPhone on the Relays page.
+
+Closing the window leaves the relay running near the clock. To run it without a window,
+set it up once, then use `custodian-relay.exe --headless` as the same Windows user.
+
+Its settings and log are in `%LOCALAPPDATA%\NotificationCustodian`. Windows encrypts the
+hub token for your account. The log never contains notification text.
 
 ## Run the probe
 
@@ -42,10 +62,13 @@ appears on screen only. Use `--hide-text` to hide that too.
 
 ## Develop
 
-You need the .NET 10 SDK. Everything compiles on Linux and macOS too, but the probe
-only runs on Windows.
+You need the .NET 10 SDK. Everything compiles on Linux and macOS too, but the
+programs only run on Windows. `hub/backend/tests/test_windows_relay.py` tests the relay code
+against the real hub, with a fake phone.
 
 ```
 dotnet test --project tests/Ancs.Core.Tests
+dotnet test --project tests/Relay.Core.Tests
 dotnet publish src/Custodian.Probe -c Release
+dotnet publish src/Custodian.Relay.App -c Release
 ```
