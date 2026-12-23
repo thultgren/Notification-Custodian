@@ -12,5 +12,6 @@ works with all three relays in tests that use a simulated one.
   [Linux](relays/linux/README.md)
 - [PLAN.md](PLAN.md): design
 - [CHECKLIST.md](CHECKLIST.md): progress
+- [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 
 Licensed under the [MIT License](LICENSE).

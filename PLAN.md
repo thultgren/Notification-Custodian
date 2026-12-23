@@ -49,7 +49,7 @@ documentation. Never copy from GPL projects such as `ancs4linux`.
 | ESP32 relay | PlatformIO `espressif32@~8.0.0` (Arduino core 3.3), `h2zero/NimBLE-Arduino@^2.6.0`, ArduinoJson 7 |
 | ESP32 board | ESP32-S3 with PSRAM is the main target. Classic ESP32 is best effort: local network, one phone |
 | Linux relay | Python 3.11+, `dbus-fast`, `websockets`, systemd |
-| Integrations | Optional MQTT (`aiomqtt`) and webhooks |
+| Integrations | Optional MQTT (`aiomqtt`), publishing only, and webhooks |
 
 ## 3. Repository layout
 
@@ -174,7 +174,8 @@ only one attribute request at a time per phone.
   buffers and state for each phone.
 - Verify TLS certificates with `esp_crt_bundle` or a pinned CA, after the clock is set.
   Never use `setInsecure()` in public mode.
-- Hub-triggered OTA updates, verified with SHA-256.
+- Hub-triggered OTA updates, verified with SHA-256. New firmware must reach the hub within 5
+  minutes, or the relay goes back to the old one.
 - Hold BOOT for 5 seconds to clear Wi-Fi and Bluetooth pairings. LED status patterns.
   Pins are set per board, because S3 boards differ.
 
@@ -223,6 +224,7 @@ says so. With history off, nothing is written to history, whatever `storage` say
 - `full`: text is stored in history, if history is on. **The active alerts table never holds
   text.** After a restart, relays send it again. So with history off, no text reaches the disk.
 - Notification text is never written to logs, crash traces or audit events.
+- Stricter settings apply to live alerts at once. The Privacy page offers to clean up older history.
 
 ## 8. Rules and AI
 
@@ -232,7 +234,7 @@ order, then optional catch-all AI.
 - **Match on:** phone, app, title, subtitle, message, category, schedule and the
   pre-existing flag. Combine with AND and OR.
 - **Actions:** `dismiss_now`, `dismiss_after_ttl`, `keep`, `archive_to_digest`,
-  `escalate_webhook`.
+  `escalate_webhook`, `ask_ai`.
 - **Safety:** dry run per rule, a global dry run that starts on, and `stop_processing`.
 - **Regex:** patterns that RE2 rejects, such as lookarounds and backreferences, are
   refused when saved.
@@ -280,7 +282,8 @@ A tunnel or proxy that ends TLS can read the traffic. The deployment guide must 
 
 `users`, `sessions`, `relays`, `pairing_codes`, `phones`, `phone_aliases`,
 `relay_sessions`, `uid_bindings`, `active_notifications`, `notification_history`,
-`privacy_policies`, `rules`, `llm_providers`, `audit_events`.
+`privacy_policies`, `rules`, `ai_providers`, `ai_decisions`, `ai_usage`, `access_codes`,
+`audit_events`.
 
 ## 11. Phases
 

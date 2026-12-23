@@ -11,6 +11,9 @@ but it hasn't run on a real board or with a real iPhone yet.**
 
 ## Set up
 
+Once there is a release, you can do steps 1 to 3 from a web page instead: open
+`https://<owner>.github.io/<repository>/` in Chrome or Edge.
+
 1. Install [PlatformIO](https://platformio.org/install/cli) and connect the board by USB.
 2. Flash it: `pio run -t upload`. For a classic board, add `-e esp32`.
 3. In Chrome or Edge, open [improv-wifi.com](https://www.improv-wifi.com/), connect to the
@@ -42,8 +45,8 @@ In the hub's web app, choose **Relays > Update** and pick a `firmware.bin` for y
 relay checks the file, installs it and restarts. If the new version can't reach the hub within
 5 minutes, the relay goes back to the old one.
 
-Pick `firmware.bin`, not `firmware.factory.bin`, which is only for the first time over USB. After
-your own build, it is in `.pio/build/esp32s3/`.
+Use `esp32s3.update.bin` or `esp32.update.bin` from a release, or `firmware.bin` from
+`.pio/build/` after your own build. The `factory` files are only for the first time over USB.
 
 ## Start again
 

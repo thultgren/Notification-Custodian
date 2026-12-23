@@ -55,4 +55,12 @@ The Bluetooth layer compiles, but it has not yet run against a real iPhone.
 - [ ] Try each provider with a real model
 
 ## Phase 7: Full UI and release
-- [ ] Not started
+
+- [x] Household members, invitations, password resets
+- [x] Two-step sign-in with recovery codes
+- [x] ESP32 updates from the hub, with SHA-256 and a way back to the old version
+- [x] MQTT publishing, and clean-up of history after stricter privacy settings
+- [x] Release and publish workflows, web page that sets up an ESP32, CONTRIBUTING and SECURITY
+- [ ] Update a real ESP32 from the hub, and check that a bad version is undone
+- [ ] Make the first release
+- [ ] A new user goes from install to a live dismissal

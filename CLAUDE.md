@@ -15,6 +15,7 @@ Read [PLAN.md](PLAN.md) for the design and [CHECKLIST.md](CHECKLIST.md) for prog
 - Every relay against the real hub: `cd hub/backend && uv run pytest tests/test_relays.py`
 - Protocol schemas, after changing `protocol.py`: `cd hub/backend && uv run python -m custodian.protocol`
 - Web app: `cd hub/frontend && npm test && npm run build`
+- Versions: `python scripts/version.py` checks that they match, and `python scripts/version.py 0.2.0` sets them
 
 Add commands for the other parts as they are created.
 

@@ -35,7 +35,7 @@ def read_firmware(data: bytes, board: str) -> Firmware:
     if not found:
         raise ValueError("This isn't firmware for a Notification Custodian relay")
     if data[0] != 0xE9 or data[32:36] != APP_MAGIC:
-        raise ValueError("Use firmware.bin. The factory file is only for the first installation over USB")
+        raise ValueError("Use the update file. The factory file is only for the first installation over USB")
     if found[1].decode() != board:
         raise ValueError(f"This firmware is for {found[1].decode()}, but the relay is {board}")
     return Firmware(data, found[2].decode())

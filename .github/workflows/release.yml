@@ -1,0 +1,89 @@
+# Push a tag such as v0.2.0 to make a draft release. Nothing is public until you publish the draft.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that every part has this version
+        run: test "v$(python3 scripts/version.py)" = "$GITHUB_REF_NAME"
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: relays/windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test --project tests/Ancs.Core.Tests
+      - run: dotnet test --project tests/Relay.Core.Tests
+      - run: dotnet publish src/Custodian.Relay.App -c Release -o out
+      - run: dotnet publish src/Custodian.Probe -c Release -o out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files-windows
+          path: |
+            relays/windows/out/custodian-relay.exe
+            relays/windows/out/custodian-probe.exe
+          if-no-files-found: error
+  esp32:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        env: [esp32s3, esp32]
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install platformio
+      - run: pio run -e ${{ matrix.env }}
+        working-directory: relays/esp32
+      - name: Name the files after the board
+        run: |
+          mkdir out
+          cp relays/esp32/.pio/build/${{ matrix.env }}/firmware.bin out/${{ matrix.env }}.update.bin
+          cp relays/esp32/.pio/build/${{ matrix.env }}/firmware.factory.bin out/${{ matrix.env }}.factory.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files-${{ matrix.env }}
+          path: out/
+          if-no-files-found: error
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv
+      - run: uv build --wheel --out-dir "$GITHUB_WORKSPACE/out"
+        working-directory: relays/linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files-linux
+          path: out/*.whl
+          if-no-files-found: error
+  draft:
+    needs: [windows, esp32, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: files-*
+          merge-multiple: true
+          path: files
+      - run: cd files && sha256sum * | tee SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" files/* --draft --generate-notes --verify-tag

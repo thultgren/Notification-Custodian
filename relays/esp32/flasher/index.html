@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Set up an ESP32 relay</title>
+<script type="module" src="esp-web-tools/install-button.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.6rem; line-height: 1.2; }
+  button { font: inherit; font-weight: 600; padding: .6rem 1.2rem; border: 0; border-radius: .4rem; background: #166a5b; color: #fff; cursor: pointer; }
+  li { margin: .5rem 0; }
+</style>
+<h1>Set up an ESP32 relay</h1>
+<p>This installs Notification Custodian VERSION on an ESP32-S3 (16 MB flash, 8 MB PSRAM) or a classic
+  ESP32 (4 MB flash). It erases what is on the board.</p>
+<ol>
+  <li>Connect the board to this computer with a USB cable that carries data.</li>
+  <li>Install, then enter your Wi-Fi details when asked.
+    <p><esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install</button>
+      <strong slot="unsupported">This browser can't use USB. Open this page in Chrome or Edge on a computer.</strong>
+      <strong slot="not-allowed">Open this page over https to use USB.</strong>
+    </esp-web-install-button></p></li>
+  <li>Choose <strong>Visit device</strong>. Enter your hub's address, and a code from
+    <strong>Relays &gt; Pair a relay</strong> in the hub's web app.</li>
+  <li>On the iPhone, open <strong>Settings &gt; Bluetooth</strong> and choose <strong>Custodian-XXXX</strong>.</li>
+</ol>
+<p>If the board isn't listed, hold its BOOT button while you plug it in.</p>
+</html>
