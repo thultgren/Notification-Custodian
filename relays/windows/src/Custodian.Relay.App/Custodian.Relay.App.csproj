@@ -18,7 +18,6 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
     <ProjectReference Include="../Custodian.Relay.Core/Custodian.Relay.Core.csproj" />
   </ItemGroup>
 </Project>
