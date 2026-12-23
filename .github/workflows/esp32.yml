@@ -1,0 +1,42 @@
+name: ESP32
+on:
+  push:
+    paths: ["relays/esp32/**", ".github/workflows/esp32.yml"]
+  pull_request:
+    paths: ["relays/esp32/**", ".github/workflows/esp32.yml"]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: cmake -S relays/esp32/test_host -B build && cmake --build build -j4 && ./build/core_tests
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [esp32s3, esp32]
+    defaults:
+      run:
+        working-directory: relays/esp32
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ matrix.env }}-${{ hashFiles('relays/esp32/platformio.ini') }}
+      - run: pipx install platformio
+      - run: pio run -e ${{ matrix.env }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.env }}
+          path: |
+            relays/esp32/.pio/build/${{ matrix.env }}/firmware.factory.bin
+            relays/esp32/.pio/build/${{ matrix.env }}/firmware.bin
+            relays/esp32/.pio/build/${{ matrix.env }}/bootloader.bin
+            relays/esp32/.pio/build/${{ matrix.env }}/partitions.bin
+          if-no-files-found: error

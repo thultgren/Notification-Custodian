@@ -1,4 +1,4 @@
-"""The real Windows relay code against the real hub. Only the Bluetooth layer is fake."""
+"""Each relay's real code against the real hub. Only the Bluetooth layer is fake."""
 
 import asyncio
 import shutil
@@ -8,8 +8,19 @@ from pathlib import Path
 import pytest
 from conftest import until
 
-PROJECT = Path(__file__).parents[3] / "relays/windows/tests/Relay.EndToEnd"
-pytestmark = pytest.mark.skipif(not shutil.which("dotnet"), reason="needs the .NET 10 SDK")
+RELAYS = Path(__file__).parents[3] / "relays"
+
+
+def windows(_):
+    project = RELAYS / "windows/tests/Relay.EndToEnd"
+    build = [["dotnet", "build", str(project), "-v", "quiet", "--nologo"]]
+    return "dotnet", build, ["dotnet", str(project / "bin/Debug/net10.0/Relay.EndToEnd.dll")]
+
+
+def esp32(folder):
+    source = RELAYS / "esp32/test_host"
+    build = [["cmake", "-S", str(source), "-B", str(folder)], ["cmake", "--build", str(folder), "-j4"]]
+    return "cmake", build, [str(folder / "relay_with_hub")]
 
 
 class Relay:
@@ -31,31 +42,33 @@ class Relay:
         await self.reader
 
 
-@pytest.fixture
-async def relay(live):
-    build = await asyncio.create_subprocess_exec(
-        "dotnet", "build", str(PROJECT), "-v", "quiet", "--nologo", stdout=asyncio.subprocess.PIPE
-    )
-    output, _ = await build.communicate()
-    assert build.returncode == 0, output.decode()
+@pytest.fixture(params=[windows, esp32], ids=lambda p: p.__name__)
+async def relay(live, request, tmp_path):
+    tool, build, command = request.param(tmp_path / "build")
+    if not shutil.which(tool):
+        pytest.skip(f"needs {tool}")
+    for step in build:
+        process = await asyncio.create_subprocess_exec(*step, stdout=asyncio.subprocess.PIPE)
+        output, _ = await process.communicate()
+        assert process.returncode == 0, output.decode()
     await live.setup(history_enabled=True)
     code = (await live.call("POST", "/pairing-codes"))["code"]
     process = await asyncio.create_subprocess_exec(
-        "dotnet", str(PROJECT / "bin/Debug/net10.0/Relay.EndToEnd.dll"), live.url, code,
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-    )  # fmt: skip
+        *command, live.url, code, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE
+    )
     relay = Relay(process)
+    relay.type = request.param.__name__
     yield relay
     await relay.stop()
 
 
-async def test_windows_relay_with_the_hub(live, relay, monkeypatch):
+async def test_relay_with_the_hub(live, relay, monkeypatch):
     monkeypatch.setattr("custodian.alerts.ABSENCE_GRACE", timedelta())
     long_text = "Ünïcode 🍜 " * 100
     relay.tell("add", "com.fitnow.loseit", "Log dinner", long_text, "Clear", "0")
     relay.tell("add", "com.apple.mobilephone", "Mom", "", "Decline", "1")
     peers = (await until(lambda: live.call("GET", "/relays"), lambda r: r and r[0]["peers"], 15))[0]
-    assert peers["relay_type"] == "windows" and peers["peers"][0]["name"] == "Fake iPhone"
+    assert peers["relay_type"] == relay.type and peers["peers"][0]["name"] == "Fake iPhone"
     assert await live.alerts() == []  # Nobody has claimed this phone.
 
     body = {"name": "Mine", "timezone": "UTC"}

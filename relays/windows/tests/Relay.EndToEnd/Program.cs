@@ -1,4 +1,4 @@
-// The real relay core with a fake phone, controlled by hub/backend/tests/test_windows_relay.py.
+// The real relay core with a fake phone, controlled by hub/backend/tests/test_relays.py.
 // Usage: Relay.EndToEnd <hub address> <pairing code>. Commands arrive as lines on standard input.
 using Custodian.Relay;
 

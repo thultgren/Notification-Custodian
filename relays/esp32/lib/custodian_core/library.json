@@ -1,0 +1,5 @@
+{
+  "name": "custodian_core",
+  "version": "0.1.0",
+  "dependencies": { "bblanchon/ArduinoJson": "^7.4.0" }
+}

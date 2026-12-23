@@ -63,7 +63,7 @@ appears on screen only. Use `--hide-text` to hide that too.
 ## Develop
 
 You need the .NET 10 SDK. Everything compiles on Linux and macOS too, but the
-programs only run on Windows. `hub/backend/tests/test_windows_relay.py` tests the relay code
+programs only run on Windows. `hub/backend/tests/test_relays.py` tests the relay code
 against the real hub, with a fake phone.
 
 ```
